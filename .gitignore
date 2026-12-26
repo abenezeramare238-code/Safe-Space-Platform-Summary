@@ -1,8 +1,11 @@
-*.env
-.env*
-!.env.example
-.venv/
+.env
 node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
 .next/
 .expo/
-__pycache__/
+dist/
+.logs/
+.DS_Store

@@ -3,33 +3,73 @@
     "name": "Calculator",
     "slug": "calculator",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "scheme": "calculator",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
     "ios": {
+      "supportsTablet": true,
       "bundleIdentifier": "com.example.calculator",
-      "supportsTablet": false
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "tg"
+        ]
+      }
     },
     "android": {
-      "package": "com.example.calculator"
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
+      "package": "com.example.calculator",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#4A4D52",
+        "foregroundImage": "./assets/icon-foreground.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "edgeToEdgeEnabled": true
     },
     "plugins": [
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       "expo-secure-store",
       [
-        "expo-location",
+        "expo-splash-screen",
         {
-          "locationWhenInUsePermission": "Used only when you ask."
+          "image": "./assets/icon-foreground.png",
+          "imageWidth": 160,
+          "backgroundColor": "#4A4D52"
         }
       ],
       [
-        "expo-audio",
+        "expo-location",
         {
-          "microphonePermission": "Used only when you record."
+          "locationWhenInUsePermission": "Used only when you choose to share where you are."
         }
-      ]
-    ]
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Used only when you tap the microphone."
+        }
+      ],
+      "./plugins/with-looks"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "output": "single"
+    }
   }
 }

@@ -1,4 +1,220 @@
-body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#f6f7f9;color:#1d2430}
-section{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:16px;margin-bottom:16px;overflow-x:auto}
-input,select,textarea,button{font:inherit;padding:8px;margin:4px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* --destructive (crimson) is only for emergencies. Errors and delete buttons use the ink colour. */
+:root {
+  color-scheme: light;
+  --radius: 0.85rem;
+  --sky-1: #eaf5f2;
+  --sky-2: #cfe3e4;
+  --background: #ffffff;
+  --foreground: #12323a;
+  --card: #ffffff;
+  --card-foreground: #12323a;
+  --popover: #ffffff;
+  --popover-foreground: #12323a;
+  --primary: #1f5f66;
+  --primary-foreground: #ffffff;
+  --secondary: #e3f2ee;
+  --secondary-foreground: #12454a;
+  --muted: #edf5f3;
+  --muted-foreground: #45636a;
+  --accent: #cdebe2;
+  --accent-foreground: #12454a;
+  --destructive: #b8112f;
+  --destructive-deep: #7e0a1f;
+  --border: #b9d0d1;
+  --input: #6b898d;
+  --ring: #1f5f66;
+  --glow: rgb(31 95 102 / 0.22);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --sky-1: #0d2228;
+  --sky-2: #17424a;
+  --background: #17363d;
+  --foreground: #e8f4f1;
+  --card: #17363d;
+  --card-foreground: #e8f4f1;
+  --popover: #1e434b;
+  --popover-foreground: #e8f4f1;
+  --primary: #93d7c7;
+  --primary-foreground: #0c2a2e;
+  --secondary: #24565c;
+  --secondary-foreground: #ddf4ec;
+  --muted: #1e434b;
+  --muted-foreground: #afc9ca;
+  --accent: #24565c;
+  --accent-foreground: #ddf4ec;
+  --destructive: #c9183a;
+  --destructive-deep: #850c24;
+  --border: #33606a;
+  --input: #7fa5a9;
+  --ring: #93d7c7;
+  --glow: rgb(147 215 199 / 0.28);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-geist-sans), "Noto Sans Ethiopic", "Ebrima", "Kefa", sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+  --animate-alarm: alarm 1s steps(1) infinite;
+}
+
+@keyframes alarm {
+  50% {
+    background-color: var(--destructive-deep);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply text-foreground antialiased;
+    min-height: 100svh;
+    background: linear-gradient(160deg, var(--sky-1), var(--sky-2)) fixed;
+  }
+  html {
+    background: var(--sky-2);
+  }
+}
+
+/* The menu: a pill slides to the current page. On phones it is a bar at the bottom. */
+.menu {
+  --row: 3rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.menu-pill {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--row);
+  border-radius: 0.9rem;
+  background: var(--accent);
+  transform: translateY(calc(var(--at) * 100%));
+  transition: transform 220ms ease-out;
+}
+.menu-link {
+  position: relative;
+  display: flex;
+  height: var(--row);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0 0.85rem;
+  border-radius: 0.9rem;
+  transition: transform 160ms, box-shadow 160ms, color 160ms;
+}
+.menu-link:hover:not([aria-current]) {
+  transform: scale(1.03);
+  box-shadow: 0 0 0 3px var(--glow);
+}
+
+@media (max-width: 1023.98px) {
+  .menu {
+    --row: 3.6rem;
+    position: fixed;
+    z-index: 30;
+    bottom: calc(0.6rem + env(safe-area-inset-bottom));
+    left: 50%;
+    width: min(35rem, calc(100% - 1.25rem));
+    flex-direction: row;
+    padding: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    background: var(--card);
+    box-shadow: 0 6px 24px var(--glow);
+    transform: translateX(-50%);
+  }
+  .menu-pill {
+    inset: 0.35rem auto auto 0.35rem;
+    width: calc((100% - 0.7rem) / var(--count));
+    transform: translateX(calc(var(--at) * 100%));
+  }
+  .menu-link {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 0;
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+  .menu-link [data-slot="badge"] {
+    position: absolute;
+    top: 0.2rem;
+    right: 22%;
+    margin: 0;
+  }
+
+  /* Each table row becomes a small card. The column name comes from data-label. */
+  [data-slot="table"] thead {
+    position: absolute;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-slot="table"],
+  [data-slot="table"] tbody,
+  [data-slot="table"] tr {
+    display: block;
+  }
+  [data-slot="table"] tr {
+    padding: 0.75rem 1.1rem;
+  }
+  [data-slot="table"] td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0.3rem 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-slot="table"] td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 36%) minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  [data-slot="table"] td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-alarm {
+    animation: none;
+  }
+  .menu-pill,
+  .menu-link {
+    transition: none;
+  }
+}
