@@ -3,18 +3,22 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
-import { Body, Bullets, Button, Card, Icon, Problem, Title } from '@/components/ui';
+import { Tutorial } from '@/components/tutorial';
+import { Backdrop, Body, Bullets, Button, Card, Choices, Icon, Problem, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
 import { LANGUAGES } from '@/lib/strings';
-import { color } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
-type Step = 'welcome' | 'pin' | 'again' | 'location' | 'how';
+type Step = 'welcome' | 'tour' | 'pin' | 'again' | 'look' | 'location' | 'how';
 
 /** Shown once, on first launch. */
 export default function Welcome() {
-  const { t, ready, language, setLanguage, completeSetup } = useApp();
+  const { t, ready, language, setLanguage, completeSetup, look, setLook } = useApp();
+  const { color } = useTheme();
   const [step, setStep] = useState<Step>('welcome');
   const [first, setFirst] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -29,7 +33,7 @@ export default function Welcome() {
     setStep('again');
   }
   function confirm(pin: string) {
-    if (pin === first) { setProblem(null); return setStep('location'); }
+    if (pin === first) { setProblem(null); return setStep('look'); }
     setProblem(t.pinDifferent);
     setFirst('');
     setStep('pin');
@@ -42,33 +46,32 @@ export default function Welcome() {
   }
   async function finish() {
     setBusy(true);
-    await completeSetup(first);
     router.replace('/');
+    await completeSetup(first);
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: color.page }}>
-      <ScrollView contentContainerStyle={{ padding: 22, gap: 18, flexGrow: 1 }}>
+    <Backdrop>
+    <SafeAreaView style={{ flex: 1 }}>
+      <ScrollView key={step} contentContainerStyle={{ padding: 22, gap: 18, flexGrow: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         {step === 'welcome' && (
           <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {LANGUAGES.map(([code, name]) => (
-                <Button key={code} kind={code === language ? 'main' : 'soft'} label={name} onPress={() => setLanguage(code)} />
-              ))}
-            </View>
+            <Choices options={LANGUAGES} value={language} onChange={setLanguage} />
             <Title>{t.welcomeTitle}</Title>
             <Body>{t.welcomeBody}</Body>
             <Card>
               <Body style={{ fontWeight: '700' }}>{t.privacyTitle}</Body>
               <Bullets items={t.privacy} icon="shield-check" />
             </Card>
-            <Card tone="danger">
+            <Card tone="soft">
               <Body style={{ fontWeight: '700' }}>{t.forgetTitle}</Body>
-              <Body>{t.forgetBody}</Body>
+              <Body style={{ color: color.onFoam }}>{t.forgetBody}</Body>
             </Card>
             <Button label={t.agree} onPress={() => setStep('pin')} />
+            <Button kind="soft" icon="play-circle-outline" label={t.tourTitle} onPress={() => setStep('tour')} />
           </>
         )}
+        {step === 'tour' && <Tutorial onDone={() => setStep('pin')} />}
         {(step === 'pin' || step === 'again') && (
           <>
             <Title>{step === 'pin' ? t.pinTitle : t.pinAgain}</Title>
@@ -77,9 +80,17 @@ export default function Welcome() {
             <PinPad key={step} onDone={step === 'pin' ? choose : confirm} />
           </>
         )}
+        {step === 'look' && (
+          <>
+            <Title>{t.lookTitle}</Title>
+            <Body>{t.lookBody}</Body>
+            <LookPicker value={look} onChange={setLook} />
+            <Button label={t.next} onPress={() => setStep('location')} />
+          </>
+        )}
         {step === 'location' && (
           <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
-            <Icon name="map-marker-radius" size={64} color={color.rose} />
+            <Icon name="map-marker-radius" size={64} color={color.brand} />
             <Title>{t.locationTitle}</Title>
             <Body>{t.locationBody}</Body>
             <Button label={t.locationAllow} busy={busy} onPress={() => location(true)} />
@@ -88,13 +99,15 @@ export default function Welcome() {
         )}
         {step === 'how' && (
           <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
-            <Icon name="calculator" size={64} color={color.rose} />
+            <Icon name="calculator" size={64} color={color.brand} />
             <Title>{t.howTitle}</Title>
             <Body>{t.howBody}</Body>
+            {canChangeIcon && <Body>{t.lookClose}</Body>}
             <Button label={t.openCalculator} busy={busy} onPress={finish} />
           </View>
         )}
       </ScrollView>
     </SafeAreaView>
+    </Backdrop>
   );
 }

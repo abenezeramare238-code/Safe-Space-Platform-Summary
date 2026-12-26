@@ -5,9 +5,8 @@ const MESSAGES: Record<string, string> = {
   wrong_current_password: "Your current password is wrong.",
   choose_a_different_password: "Choose a password you have not used here.",
   email_already_used: "Another account already uses this email.",
-  name_already_used: "Another organization already has this name.",
-  organization_in_use: "This organization has people, contacts or cases, so it cannot be deleted.",
-  choose_another_default_first: "Make another organization the default first.",
+  invitation_not_valid: "This invitation has expired, was cancelled, or was already used. Ask your administrator for a new one.",
+  already_accepted: "This person has already joined.",
   phone_or_telegram_required: "Add a phone number or a Telegram name.",
   emergency_sms_needs_a_phone: "A contact for emergency SMS needs a phone number.",
   already_assigned: "A coworker already has this case.",
@@ -48,6 +47,9 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
   }
 }
 
+/** Requests made by someone who is not signed in yet. */
+const OPEN = ["/auth/login", "/auth/invitation", "/auth/invitation/accept", "/reports/app-settings"];
+
 let refreshing: Promise<boolean> | null = null;
 
 /** Renew the short access cookie. Simultaneous callers share one request. */
@@ -62,12 +64,12 @@ export const SIGNED_OUT = "signed-out";
 
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   let response = await send(path, method, body);
-  if (response.status === 401 && path !== "/auth/login" && (await refreshSession())) {
+  if (response.status === 401 && !OPEN.includes(path) && (await refreshSession())) {
     response = await send(path, method, body);
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && path !== "/auth/login") window.dispatchEvent(new Event(SIGNED_OUT));
+    if (response.status === 401 && !OPEN.includes(path)) window.dispatchEvent(new Event(SIGNED_OUT));
     throw new ApiError(response.status, typeof data.detail === "string" ? data.detail : "unknown", data.fields);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;

@@ -53,7 +53,7 @@ function JsonTools({ rows, reload }: { rows: Knowledge[]; reload: () => void }) 
             <DialogDescription>Add them to the {rows.length} entries here, or replace everything. Export first if you want a copy.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="destructive" onClick={() => send(true)}>Replace everything</Button>
+            <Button variant="outline" onClick={() => send(true)}>Replace everything</Button>
             <Button onClick={() => send(false)}>Add to the list</Button>
           </DialogFooter>
         </DialogContent>
@@ -66,7 +66,7 @@ export default function KnowledgePage() {
   return (
     <ResourcePage<Knowledge>
       path="/admin/knowledge-base" title="Knowledge base" noun="Entry" empty="No entries yet. The AI can only cite what is here."
-      description="What the AI advisor is allowed to rely on. Have a lawyer check every legal entry. Never paste real case details."
+      description="The AI answers only from these entries and the questions. If nothing here fits, it says that it does not know. Have a lawyer check every legal entry. Never paste real case details."
       actions={(rows, reload) => <JsonTools rows={rows} reload={reload} />}
       fields={[
         LANGUAGE_FIELD,
@@ -78,7 +78,7 @@ export default function KnowledgePage() {
       blank={{ language: "am", category: "law", title: "", content: "", is_active: true }}
       nameOf={(k) => k.title}
       columns={[
-        { label: "Entry", className: "whitespace-normal min-w-80", cell: (k) => <><p className="font-medium">{k.title}</p><p className="mt-1 line-clamp-2 text-muted-foreground">{k.content}</p></> },
+        { label: "Entry", className: "whitespace-normal lg:min-w-80", cell: (k) => <><p className="font-medium">{k.title}</p><p className="mt-1 line-clamp-2 text-muted-foreground">{k.content}</p></> },
         { label: "Category", cell: (k) => CATEGORIES[k.category] },
         { label: "Language", cell: (k) => LANGUAGE_NAMES[k.language] },
         { label: "Use", cell: (k) => <Badge variant="secondary">{k.is_active ? "Active" : "Off"}</Badge> },

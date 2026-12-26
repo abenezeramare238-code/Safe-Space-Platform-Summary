@@ -7,6 +7,8 @@ export interface Message {
   language: Language;
   /** The text the model works with (Amharic for Sidama chats). Missing on built-in answers. */
   modelText?: string;
+  /** Titles of the checked entries that the answer rests on */
+  sources?: string[];
   offerReport?: boolean;
   danger?: boolean;
 }

@@ -55,7 +55,7 @@ export function EmergencyBanner() {
             <SirenIcon weight="fill" className="size-5" />
             The alarm stops for everyone when one person responds. That person takes the case.
           </div>
-          <ul className="divide-y divide-white/25">
+          <ul className="max-h-[50svh] divide-y divide-white/25 overflow-y-auto">
             {emergencies.map((alert) => <AlertRow key={alert.id} alert={alert} />)}
           </ul>
         </section>
@@ -64,7 +64,7 @@ export function EmergencyBanner() {
         <button
           type="button"
           onClick={enableSound}
-          className="flex w-full items-center justify-center gap-2 bg-amber-200 px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-300"
+          className="flex w-full items-center justify-center gap-2 bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90"
         >
           <SpeakerSlashIcon weight="fill" className="size-5" />
           The browser is blocking the alarm sound. Click here to turn it on.

@@ -63,6 +63,8 @@ async def _ready(user: Annotated[StaffUser, Depends(signed_in)]) -> StaffUser:
 async def partner_only(user: Annotated[StaffUser, Depends(_ready)]) -> StaffUser:
     if user.role != "partner" or user.organization_id is None:
         raise HTTPException(403, "partners_only")
+    if not user.profile_completed:
+        raise HTTPException(403, "profile_required")
     return user
 
 
@@ -73,4 +75,5 @@ async def admin_only(user: Annotated[StaffUser, Depends(_ready)]) -> StaffUser:
 
 
 SignedIn = Annotated[StaffUser, Depends(signed_in)]
+Admin = Annotated[StaffUser, Depends(admin_only)]
 Partner = Annotated[StaffUser, Depends(partner_only)]

@@ -4,8 +4,11 @@ from sqlalchemy import select
 from ..config import get_settings
 from ..deps import Db, SignedIn, limiter, login_blocked, login_failed, require_same_site, user_from_token
 from ..models import Organization, StaffUser
-from ..schemas import LoginIn, MeOut, PasswordChangeIn
-from ..security import create_token, dummy_hash, hash_password, verify_password
+from ..schemas import (
+    InviteAccept, InviteInfo, InviteToken, LoginIn, MeOut, PasswordChangeIn, ProfileIn,
+)
+from ..security import create_token, dummy_hash, hash_password, utcnow, verify_password
+from ..services import invitations
 
 router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(require_same_site)])
 
@@ -85,6 +88,51 @@ async def change_password(
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
     user.token_version += 1
+    await db.commit()
+    _set_cookies(response, user)
+    return await _me(db, user)
+
+
+@router.put("/profile")
+async def save_profile(body: ProfileIn, user: SignedIn, db: Db) -> MeOut:
+    if user.must_change_password:
+        raise HTTPException(403, "password_change_required")
+    user.name, user.phone, user.job_title = body.name, body.phone, body.job_title
+    user.languages = ", ".join(dict.fromkeys(body.languages))
+    user.profile_completed = True
+    await db.commit()
+    return await _me(db, user)
+
+
+# ---- invitations --------------------------------------------------------
+# The token travels in the body, never in an address that a proxy could log.
+@router.post("/invitation")
+@limiter.limit("20/minute")
+async def read_invitation(request: Request, body: InviteToken, db: Db) -> InviteInfo:
+    invitation = await invitations.find_open(db, body.token)
+    if invitation is None:
+        raise HTTPException(404, "invitation_not_valid")
+    return InviteInfo(email=invitation.email, expires_at=invitation.expires_at)
+
+
+@router.post("/invitation/accept", status_code=201)
+@limiter.limit("10/minute")
+async def accept_invitation(request: Request, response: Response, body: InviteAccept, db: Db) -> MeOut:
+    invitation = await invitations.find_open(db, body.token, lock=True)
+    if invitation is None:
+        raise HTTPException(404, "invitation_not_valid")
+    organization_id = await db.scalar(select(Organization.id).where(Organization.is_default))
+    taken = await db.scalar(select(StaffUser.id).where(StaffUser.email == invitation.email))
+    if taken or organization_id is None:
+        raise HTTPException(409, "email_already_used")
+    # The name is a stand-in until the caseworker fills in the profile, which comes next.
+    user = StaffUser(
+        name=invitation.email.split("@")[0], email=invitation.email, role="partner",
+        password_hash=hash_password(body.password), organization_id=organization_id,
+        must_change_password=False, profile_completed=False,
+    )
+    db.add(user)
+    invitation.accepted_at = utcnow()
     await db.commit()
     _set_cookies(response, user)
     return await _me(db, user)

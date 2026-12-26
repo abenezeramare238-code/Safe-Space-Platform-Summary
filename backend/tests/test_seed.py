@@ -15,8 +15,9 @@ async def test_seed_matches_the_brief_and_runs_once(world):
         assert await seed(db) is False
         users = (await db.scalars(select(StaffUser))).all()
         partners = [u for u in users if u.role == "partner"]
-        assert len(users) == 3 and len({p.organization_id for p in partners}) == 2
-        assert set(await db.scalars(select(Organization.name))) == {"EECMY-DASSC", "Hawassa Safe Haven"}
+        assert len(users) == 3 and len({p.organization_id for p in partners}) == 1
+        assert all(p.profile_completed for p in partners)
+        assert set(await db.scalars(select(Organization.name))) == {"EECMY-DASSC"}
         assert all(label.startswith("DEMO") for label in await db.scalars(select(Contact.label)))
         assert await db.scalar(select(func.count()).select_from(KnowledgeBaseEntry).where(
             KnowledgeBaseEntry.category == "reference_case")) == 3

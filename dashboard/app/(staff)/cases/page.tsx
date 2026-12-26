@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { EmergencyBadge, StatusBadge } from "@/components/case-bits";
+import { EmergencyBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
 import { Card } from "@/components/ui/card";
@@ -37,7 +37,7 @@ export default function Cases() {
       <PageTitle title="Cases" description="Numbers count open cases." />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs value={view} onValueChange={(v) => setView(v as keyof typeof VIEWS)}>
-          <TabsList>
+          <TabsList className="flex-wrap">
             {Object.entries(VIEWS).map(([key, label]) => (
               <TabsTrigger key={key} value={key}>
                 {label} <span className="text-muted-foreground tabular-nums">{counts[key as keyof typeof VIEWS] ?? ""}</span>
@@ -70,17 +70,18 @@ export default function Cases() {
             )}
             {data?.map((c) => (
               <TableRow key={c.id} className="cursor-pointer" onClick={() => router.push(`/cases/${c.id}`)}>
-                <TableCell className="py-3 pl-5">
+                <TableCell data-label="Case" className="py-3 lg:pl-5">
                   <span className="flex items-center gap-2">
                     <Link href={`/cases/${c.id}`} className="font-mono font-medium underline-offset-4 hover:underline"
                       onClick={(e) => e.stopPropagation()}>{c.case_code}</Link>
                     {c.is_emergency && <EmergencyBadge />}
+                    {c.waiting_too_long && <WaitingBadge />}
                   </span>
                 </TableCell>
-                <TableCell><StatusBadge status={c.status} /></TableCell>
-                <TableCell>{c.assigned_name ?? <span className="text-muted-foreground">Nobody yet</span>}</TableCell>
-                <TableCell title={formatTime(c.created_at)}>{ago(c.created_at)}</TableCell>
-                <TableCell title={formatTime(c.updated_at)}>{ago(c.updated_at)}</TableCell>
+                <TableCell data-label="Status"><StatusBadge status={c.status} /></TableCell>
+                <TableCell data-label="Caseworker">{c.assigned_name ?? <span className="text-muted-foreground">Nobody yet</span>}</TableCell>
+                <TableCell data-label="Received" title={formatTime(c.created_at)}>{ago(c.created_at)}</TableCell>
+                <TableCell data-label="Last change" title={formatTime(c.updated_at)}>{ago(c.updated_at)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

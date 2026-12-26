@@ -1,6 +1,5 @@
 """Who may see what: organizations, roles, and the admin's blindness to survivor data."""
 
-import json
 import uuid
 
 import pytest
@@ -8,10 +7,13 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
-from app.models import Report, StaffUser
+from app.models import Report
 
 SECRETS = ("Demo details of what happened", "Demo Name", "Demo Address 12", "+251900000055",
            "mornings only")
+
+PROFILE = {"name": "Demo Worker", "phone": "+251900000044", "job_title": "Social worker",
+           "languages": ["Amharic", "Sidama"]}
 
 
 async def _case(anon, body) -> Report:
@@ -98,23 +100,17 @@ async def test_staff_routes_need_a_sign_in(world, anon):
 
 async def test_writes_without_the_dashboard_header_are_refused(world, login):
     admin = await login(world.admin)
-    response = await admin.post("/admin/organizations", json={"name": "X"},
+    response = await admin.put("/admin/settings", json={},
                                 headers={"X-Requested-With": "evil"})
     assert response.status_code == 403
 
 
-async def test_new_partner_must_change_password_first(world, login):
+async def test_reset_password_must_be_changed_first(world, login):
     admin = await login(world.admin)
-    created = await admin.post("/admin/partners", json={
-        "name": "New Worker", "email": "new@example.com", "temporary_password": "Temporary-Pass-1",
-        "organization_id": str(world.a.id)})
-    assert created.status_code == 201 and "password" not in json.dumps(created.json()).replace(
-        "must_change_password", "")
-    async with SessionLocal() as db:
-        user = await db.scalar(select(StaffUser).where(StaffUser.email == "new@example.com"))
-    client = await login(user, "Temporary-Pass-1")
-    blocked = await client.get("/partner/cases")
-    assert (blocked.status_code, blocked.json()["detail"]) == (403, "password_change_required")
+    await admin.patch(f"/admin/partners/{world.a1.id}", json={"temporary_password": "Temporary-Pass-1"})
+    client = await login(world.a1, "Temporary-Pass-1")
+    for blocked in (await client.get("/partner/cases"), await client.put("/auth/profile", json=PROFILE)):
+        assert (blocked.status_code, blocked.json()["detail"]) == (403, "password_change_required")
     changed = await client.post("/auth/change-password", json={
         "current_password": "Temporary-Pass-1", "new_password": "My-Own-Password-2"})
     assert changed.json()["must_change_password"] is False

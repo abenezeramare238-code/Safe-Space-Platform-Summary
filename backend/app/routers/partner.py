@@ -1,6 +1,7 @@
 """Caseworker endpoints. Every query is filtered by the caller's organization_id."""
 
 import uuid
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -13,8 +14,9 @@ from ..realtime import hub
 from ..schemas import (
     CaseDetail, CaseRow, Coworker, EmergencyOut, EscalateIn, HistoryRow, PartnerSummary, Status, StatusIn,
 )
-from ..security import decrypt
+from ..security import decrypt, utcnow
 from ..services import cases
+from ..services import settings as system_settings
 
 router = APIRouter(prefix="/partner", tags=["partner"])
 Assignee = aliased(StaffUser)
@@ -39,11 +41,13 @@ async def _own_case(db: Db, user: StaffUser, case_id: uuid.UUID, *, lock: bool =
     return report
 
 
-def _row(report: Report, assigned_name: str | None) -> dict:
+def _row(report: Report, assigned_name: str | None, waiting_hours: int) -> dict:
     return dict(
         id=report.id, case_code=report.case_code, status=report.status,
         is_emergency=report.is_emergency, assigned_to=report.assigned_to,
         assigned_name=assigned_name, created_at=report.created_at, updated_at=report.updated_at,
+        waiting_too_long=report.status == "New"
+        and report.created_at < utcnow() - timedelta(hours=waiting_hours),
     )
 
 
@@ -76,7 +80,8 @@ async def list_cases(
         query = query.where(Report.assigned_to.is_(None), Report.status != "Closed")
     if status:
         query = query.where(Report.status == status)
-    return [CaseRow(**_row(r, name)) for r, name in (await db.execute(query)).all()]
+    hours = (await system_settings.load(db)).waiting_hours
+    return [CaseRow(**_row(r, name, hours)) for r, name in (await db.execute(query)).all()]
 
 
 async def _detail(db: Db, report: Report) -> CaseDetail:
@@ -85,8 +90,9 @@ async def _detail(db: Db, report: Report) -> CaseDetail:
         select(CaseHistory, StaffUser.name).outerjoin(StaffUser, StaffUser.id == CaseHistory.actor_id)
         .where(CaseHistory.report_id == report.id).order_by(CaseHistory.created_at)
     )).all()
+    hours = (await system_settings.load(db)).waiting_hours
     return CaseDetail(
-        **_row(report, name),
+        **_row(report, name, hours),
         details=decrypt(report.details_enc), name=decrypt(report.name_enc),
         address=decrypt(report.address_enc), phone=decrypt(report.phone_enc),
         contact_note=decrypt(report.contact_note_enc), language=report.language,
@@ -139,7 +145,7 @@ async def coworkers(user: Partner, db: Db) -> list[Coworker]:
     rows = await db.scalars(
         select(StaffUser).where(
             StaffUser.organization_id == user.organization_id, StaffUser.role == "partner",
-            StaffUser.is_active, StaffUser.id != user.id,
+            StaffUser.is_active, StaffUser.profile_completed, StaffUser.id != user.id,
         ).order_by(StaffUser.name))
     return [Coworker.model_validate(r) for r in rows]
 
@@ -151,7 +157,7 @@ async def escalate(case_id: uuid.UUID, body: EscalateIn, user: Partner, db: Db) 
         raise HTTPException(409, "acknowledge_the_alert_first")
     target = await db.get(StaffUser, body.to_user_id)
     if (target is None or target.organization_id != user.organization_id
-            or target.role != "partner" or not target.is_active):
+            or target.role != "partner" or not target.is_active or not target.profile_completed):
         raise HTTPException(422, "not_a_coworker")
     if target.id == report.assigned_to:
         raise HTTPException(409, "already_assigned")

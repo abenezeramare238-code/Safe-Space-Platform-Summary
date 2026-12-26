@@ -3,31 +3,73 @@
     "name": "Calculator",
     "slug": "calculator",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "calculator",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.example.calculator",
-      "infoPlist": { "LSApplicationQueriesSchemes": ["tg"] }
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "tg"
+        ]
+      }
     },
     "android": {
       "package": "com.example.calculator",
       "allowBackup": false,
-      "adaptiveIcon": { "backgroundColor": "#4A4D52", "foregroundImage": "./assets/icon-foreground.png" },
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "RECORD_AUDIO"],
-      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "adaptiveIcon": {
+        "backgroundColor": "#4A4D52",
+        "foregroundImage": "./assets/icon-foreground.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "edgeToEdgeEnabled": true
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       "expo-secure-store",
-      ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 160, "backgroundColor": "#4A4D52" }],
-      ["expo-location", { "locationWhenInUsePermission": "Used only when you choose to share where you are." }],
-      ["expo-av", { "microphonePermission": "Used only when you tap the microphone." }]
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon-foreground.png",
+          "imageWidth": 160,
+          "backgroundColor": "#4A4D52"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Used only when you choose to share where you are."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Used only when you tap the microphone."
+        }
+      ],
+      "./plugins/with-looks"
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "output": "single"
+    }
   }
 }

@@ -13,7 +13,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const { me, unreachable } = useSession();
   const router = useRouter();
   const path = usePathname();
-  const allowed = !!me && !me.must_change_password && path.startsWith("/admin") === (me.role === "admin");
+  const allowed = !!me && !me.must_change_password && (me.role === "admin" || me.profile_completed) && path.startsWith("/admin") === (me.role === "admin");
 
   useEffect(() => {
     if (me !== undefined && !allowed) router.replace(me ? homeFor(me) : "/login");

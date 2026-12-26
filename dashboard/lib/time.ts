@@ -10,3 +10,5 @@ export function ago(iso: string): string {
   if (minutes > -1440) return relative.format(Math.round(minutes / 60), "hour");
   return relative.format(Math.round(minutes / 1440), "day");
 }
+
+export const isPast = (iso: string) => new Date(iso).getTime() < Date.now();

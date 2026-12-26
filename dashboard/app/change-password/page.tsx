@@ -47,7 +47,7 @@ export default function ChangePassword() {
         ? "Your administrator knows the temporary password, so replace it before you open any case."
         : "You will be signed out on your other devices."}
     >
-      <form onSubmit={submit} className="grid gap-4">
+      <form method="post" onSubmit={submit} className="grid gap-4">
         <Field label={me.must_change_password ? "Temporary password" : "Current password"}>
           {(id) => <Input id={id} name="current_password" type="password" autoComplete="current-password" required />}
         </Field>

@@ -1,5 +1,6 @@
 "use client";
 
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
 
@@ -18,4 +19,8 @@ export function Field({ label, hint, children }: {
 }
 
 export const FormError = ({ text }: { text?: string | null }) =>
-  text ? <p role="alert" className="text-sm font-medium text-destructive">{text}</p> : null;
+  text ? (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border-l-4 border-foreground bg-accent px-3 py-2.5 text-sm font-semibold text-accent-foreground">
+      <WarningCircleIcon weight="fill" className="mt-px size-5 shrink-0" />{text}
+    </p>
+  ) : null;

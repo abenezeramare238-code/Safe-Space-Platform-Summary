@@ -50,8 +50,45 @@ class StaffUser(IdMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     last_assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Filled in by the caseworker after accepting an invitation.
+    phone: Mapped[str | None] = mapped_column(String(32))
+    job_title: Mapped[str | None] = mapped_column(String(120))
+    languages: Mapped[str | None] = mapped_column(String(160))
+    profile_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     # Raised on logout, password change and deactivation; older tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Invitation(IdMixin, Base):
+    __tablename__ = "invitations"
+
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    # Only a hash is kept, so a copy of the database cannot be used to join.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("staff_users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Empty means no time limit.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SystemSettings(Base):
+    """One row, changed by the admin on the Settings page. Secrets stay in .env."""
+
+    __tablename__ = "system_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_settings_one_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1, autoincrement=False)
+    platform_name: Mapped[str] = mapped_column(String(60), default="Safe Space")
+    tagline: Mapped[str] = mapped_column(
+        String(160), default="Gender-based violence reporting platform for Hawassa")
+    tutorial_url: Mapped[str | None] = mapped_column(String(300))
+    police_phone: Mapped[str | None] = mapped_column(String(32), default="991")
+    advisor_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    voice_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A case still "New" after this many hours is marked as waiting too long.
+    waiting_hours: Mapped[int] = mapped_column(Integer, default=24)
+    invite_days: Mapped[int | None] = mapped_column(Integer, default=7)
 
 
 class Report(IdMixin, Base):

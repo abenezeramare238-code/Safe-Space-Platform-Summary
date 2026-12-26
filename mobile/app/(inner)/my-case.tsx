@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { OfflineCard, useEmergency } from '@/components/help';
-import { Body, Button, Card, Field, Note, Problem, Screen, Title } from '@/components/ui';
+import { Body, Button, Card, Field, Note, Problem, Screen, Title, useTop } from '@/components/ui';
 import { api, ApiError, type CaseStatus } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
 import { statusText } from '@/lib/strings';
+import { useTheme } from '@/lib/theme';
+
+/** The answer is shown above the form, so bring it into view. */
+function ShowTop({ when }: { when: unknown }) { useTop(when); return null; }
 
 export default function MyCase() {
   const { t, language, cases } = useApp();
+  const { color } = useTheme();
   const emergency = useEmergency();
   const [code, setCode] = useState('');
   const [pin, setPin] = useState('');
@@ -25,12 +30,13 @@ export default function MyCase() {
 
   return (
     <Screen title={t.myCase} cover={emergency.cover}>
+      <ShowTop when={found} />
       {found && (
         <Card tone="soft">
-          <Note>{found.case_code}</Note>
+          <Note style={{ color: color.onFoam }}>{found.case_code}</Note>
           <Title>{statusText(found.status, language)[0]}</Title>
           <Body>{statusText(found.status, language)[1]}</Body>
-          <Note>{t.updated}: {new Date(found.updated_at).toLocaleDateString()}</Note>
+          <Note style={{ color: color.onFoam }}>{t.updated}: {new Date(found.updated_at).toLocaleDateString()}</Note>
         </Card>
       )}
       <Body>{t.caseBody}</Body>
@@ -42,11 +48,13 @@ export default function MyCase() {
           ))}
         </Card>
       )}
+      <Card>
       <Field label={t.caseCode} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={12} placeholder="HW-XXXX" />
       <Field label={t.casePin} value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" secureTextEntry maxLength={6} />
       {failure === 0 && <OfflineCard onSms={emergency.smsOnly} />}
       <Problem>{failure === 404 || failure === 422 ? t.caseNotFound : failure === 429 ? t.tooMany : failure ? t.tryAgain : null}</Problem>
       <Button icon="magnify" label={t.check} busy={busy} disabled={code.trim().length < 4 || pin.length !== 6} onPress={check} />
+      </Card>
     </Screen>
   );
 }

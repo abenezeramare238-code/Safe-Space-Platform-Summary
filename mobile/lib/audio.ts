@@ -2,10 +2,13 @@
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Speech from 'expo-speech';
+import { Platform } from 'react-native';
 import { api, type Language } from './api';
 import { toBase64 } from './bytes';
 
 export const MAX_RECORDING_MS = 120_000;
+// A browser (`npm run web`) has no file system: audio lives in memory, behind a blob: address.
+const WEB = Platform.OS === 'web';
 const CLIP_DIR = `${FileSystem.cacheDirectory}s/`;
 
 // 16 kHz mono speech at 32 kbit/s: about 240 kB a minute, which suits a slow connection.
@@ -29,8 +32,20 @@ let clip: string | null = null;
 /** Raised by every stop, so audio that finishes loading after Exit is thrown away. */
 let turn = 0;
 
-export const discard = (uri: string | null) =>
-  uri ? FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined) : Promise.resolve();
+export async function discard(uri: string | null): Promise<void> {
+  if (!uri) return;
+  if (WEB) return URL.revokeObjectURL(uri);
+  await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+}
+
+/** Puts the audio where the player can read it. */
+async function keep(bytes: Uint8Array, name: string): Promise<string> {
+  if (WEB) return URL.createObjectURL(new Blob([bytes as unknown as Blob], { type: 'audio/mpeg' } as BlobPropertyBag));
+  const file = `${CLIP_DIR}${name}.mp3`;
+  await FileSystem.makeDirectoryAsync(CLIP_DIR, { intermediates: true });
+  await FileSystem.writeAsStringAsync(file, toBase64(bytes), { encoding: 'base64' });
+  return file;
+}
 
 export async function startRecording(): Promise<void> {
   await stopAll();
@@ -77,9 +92,7 @@ export async function play(text: string, language: Language, onEnd: () => void):
   }
   const bytes = await api.speech(text, language);
   if (mine !== turn) return;
-  const file = `${CLIP_DIR}${mine}.mp3`;
-  await FileSystem.makeDirectoryAsync(CLIP_DIR, { intermediates: true });
-  await FileSystem.writeAsStringAsync(file, toBase64(bytes), { encoding: 'base64' });
+  const file = await keep(bytes, String(mine));
   await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
   const { sound: loaded } = await Audio.Sound.createAsync({ uri: file });
   if (mine !== turn) {
@@ -96,6 +109,7 @@ export async function play(text: string, language: Language, onEnd: () => void):
 
 /** Clears recordings that a crash or a killed app may have left behind. */
 export async function removeLeftovers(): Promise<void> {
+  if (WEB) return;
   for (const folder of ['s/', 'AV/', 'Audio/']) {
     await FileSystem.deleteAsync(FileSystem.cacheDirectory + folder, { idempotent: true }).catch(() => undefined);
   }

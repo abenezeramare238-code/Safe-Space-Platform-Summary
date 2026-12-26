@@ -35,14 +35,14 @@ const en = {
   smsTitle: 'Press Send in your messages', smsBody: 'There is no connection to us, so a message was prepared. It goes only when you press Send. Delete it afterwards if someone checks your phone.',
   smsAgain: 'Open the message again',
   callTitle: 'Please call', callBody: 'The alert could not be sent. Call one of these numbers now.',
-  police: 'Police 991', noNumbers: 'No number has been saved yet. Connect to the internet once so the app can save them.',
+  police: 'Police', noNumbers: 'No number has been saved yet. Connect to the internet once so the app can save them.',
 
   offlineTitle: 'This needs the internet', offlineBody: 'You can still send an emergency SMS or call.', offlineSms: 'Emergency SMS', call: 'Call', telegram: 'Telegram',
 
-  chatHello: 'Ask me about your rights or tell me what is happening. I give information, not a final legal decision.',
+  chatHello: 'Ask me about your safety, your rights, reporting, or how to use this app. I answer only from checked information, and it is not a final legal decision.',
   chatNoNames: 'Please do not write names here.', chatCommon: 'Common questions', chatPlaceholder: 'Write here', send: 'Send',
   record: 'Speak', recording: 'Listening. Tap to stop.', transcribing: 'Writing down what you said', checkText: 'Check the text, change it if needed, then send.',
-  micDenied: 'The microphone is not allowed. You can type instead.', voiceFailed: 'Your voice could not be written down. Try again or type.',
+  micDenied: 'The microphone is not allowed. You can type instead.', nothingHeard: 'Nothing was heard. Speak close to the phone, then tap to stop.', voiceFailed: 'Your voice could not be written down. Try again or type.',
   play: 'Play', stop: 'Stop', loadingVoice: 'Loading', playFailed: 'This could not be played. You can read it.', thinking: 'Writing an answer',
   aiFailed: 'The advisor cannot answer right now. It is not your fault. You can:', writeReport: 'Write a report', getHelp: 'Get help now',
   dangerTitle: 'Are you in danger now?', askReport: 'Would you like to report this?', amharicOnly: 'This could not be translated, so it is in Amharic.',
@@ -52,7 +52,7 @@ const en = {
 
   callTitle2: 'Call or message', callNote: 'You do not need to give your name. Calls and messages can be seen later on this phone.',
   reportTitle: 'Write a report', beforeTitle: 'Before you write your details',
-  before: ['A caseworker at the organization that receives reports (EECMY-DASSC by default) will see what you write, your name, address and phone number.', 'Administrators of this system cannot see them.', 'You can cancel now. Nothing is sent until you press Send report.'],
+  before: ['A caseworker at EECMY-DASSC will see what you write, your name, address and phone number.', 'Administrators of this system cannot see them.', 'You can cancel now. Nothing is sent until you press Send report.'],
   whatHappened: 'What happened?', name: 'Your name', address: 'Where you live', phone: 'Your phone number',
   safeContact: 'When and how is it safe to contact you? (optional)', sendReport: 'Send report', required: 'Please fill in this field.', badPhone: 'Check the phone number.',
   sendFailed: 'The report was not sent. What you wrote is still here. Try again.', tooMany: 'Too many tries. Please wait a little and try again.',
@@ -66,6 +66,24 @@ const en = {
   pinChanged: 'Your PIN was changed', pinCaseNote: 'Cases you have already sent still open with your old PIN.',
   clearChat: 'Delete my chat', clearChatAsk: 'Delete the whole chat from this phone? This cannot be undone.', clearCodes: 'Delete saved case codes',
   clearCodesAsk: 'Delete the saved case codes? You will need to remember them yourself.', cleared: 'Deleted',
+
+  lookTitle: 'Choose a name and icon', lookBody: 'This is how the app will look on your phone. Pick something that nobody will ask about. You can change it later in Settings.',
+  lookName: 'Name', lookIcon: 'Icon', lookSetting: 'Name and icon', lookSave: 'Save', lookSaved: 'The name and icon were changed',
+  lookClose: 'The app may close when the icon changes. If you do not find it, look for the new name.',
+  lookLimited: 'On this phone only the name inside the calculator changes. The icon changes in the installed Android app.',
+  tutorial: 'Tutorial', tutorialAsk: 'Open the video in YouTube?', tutorialBody: 'It leaves this app. YouTube may keep the video in its history, so remove it there if someone checks your phone.',
+  tutorialOpen: 'Open the video', tutorialNone: 'The video is not ready yet. You can read the answers in Help.',
+  help: 'Help', helpBody: 'Press a question to read the answer.', helpEmpty: 'Connect to the internet once so the questions can be saved on this phone.', helpMore: 'Did you not find your answer?',
+  source: 'From checked information',
+  navHome: 'Home', navAdvisor: 'Advice', navContact: 'Report', navCase: 'My case', navSettings: 'Settings',
+  appearTitle: 'Appearance', lookSystem: 'Phone setting', lookLight: 'Light', lookDark: 'Dark', switchLook: 'Change light or dark',
+  tourTitle: 'See how it works', skip: 'Skip',
+  tour1: 'It looks like a calculator', tour1Body: 'It really calculates. Anyone who opens it sees only this. Try a sum.',
+  tour2: 'Your PIN opens it', tour2Body: 'Practise here: type 250814, then press =\nYour own PIN will be different.', tour2Done: 'That is how you open the app.',
+  tour3: 'Emergency alert', tour3Body: 'Press the red button and confirm. This is practice. Nothing is sent.',
+  tourOnline: 'With internet', tourOffline: 'No internet', tourOnlineResult: 'Caseworkers would get your location now.', tourOfflineResult: 'Your messages app would open with the text ready. You press Send.',
+  tour4: 'You decide what to share', tour4Body: 'Before you give your name, the app says who will see it.', tourAgreed: 'Next you would write your details.', tourCancelled: 'Cancelled. Nothing is sent.',
+  tour5: 'Check your case', tour5Body: 'After a report you get a code. Your code and PIN show what is happening. Try it.',
 };
 
 export type Strings = typeof en;
@@ -105,14 +123,14 @@ const am: Strings = {
   smsTitle: 'በመልእክትሽ ላይ ላክ የሚለውን ተጫኚ', smsBody: 'ግንኙነት ስለሌለ መልእክት ተዘጋጅቷል። የሚላከው ላክ ስትጫኚ ብቻ ነው። ስልክሽን የሚያይ ሰው ካለ ከዚያ በኋላ አጥፊው።',
   smsAgain: 'መልእክቱን እንደገና ክፈት',
   callTitle: 'እባክሽ ደውይ', callBody: 'ጥሪው ሊላክ አልቻለም። ከእነዚህ ቁጥሮች ወደ አንዱ አሁን ደውይ።',
-  police: 'ፖሊስ 991', noNumbers: 'እስካሁን የተቀመጠ ቁጥር የለም። ቁጥሮቹ እንዲቀመጡ አንድ ጊዜ ከኢንተርኔት ጋር ተገናኚ።',
+  police: 'ፖሊስ', noNumbers: 'እስካሁን የተቀመጠ ቁጥር የለም። ቁጥሮቹ እንዲቀመጡ አንድ ጊዜ ከኢንተርኔት ጋር ተገናኚ።',
 
   offlineTitle: 'ይህ ኢንተርኔት ያስፈልገዋል', offlineBody: 'አሁንም የአደጋ ጊዜ SMS መላክ ወይም መደወል ትችያለሽ።', offlineSms: 'የአደጋ ጊዜ SMS', call: 'ደውይ', telegram: 'ቴሌግራም',
 
-  chatHello: 'ስለ መብትሽ ጠይቂኝ ወይም ምን እየሆነ እንደሆነ ንገሪኝ። የምሰጠው መረጃ እንጂ የመጨረሻ የሕግ ውሳኔ አይደለም።',
+  chatHello: 'ስለ ደህንነትሽ፣ ስለ መብትሽ፣ ስለ ሪፖርት ወይም ስለዚህ መተግበሪያ አጠቃቀም ጠይቂኝ። የምመልሰው ከተረጋገጠ መረጃ ብቻ ነው፤ የመጨረሻ የሕግ ውሳኔ አይደለም።',
   chatNoNames: 'እባክሽ እዚህ ስም አትጻፊ።', chatCommon: 'የተለመዱ ጥያቄዎች', chatPlaceholder: 'እዚህ ጻፊ', send: 'ላክ',
   record: 'ተናገሪ', recording: 'እየሰማሁ ነው። ለማቆም ንኪ።', transcribing: 'የተናገርሽው እየተጻፈ ነው', checkText: 'ጽሑፉን አይተሽ ካስፈለገ አስተካክይ፤ ከዚያ ላኪ።',
-  micDenied: 'ማይክሮፎኑ አልተፈቀደም። በምትኩ መጻፍ ትችያለሽ።', voiceFailed: 'ድምፅሽ ሊጻፍ አልቻለም። እንደገና ሞክሪ ወይም ጻፊ።',
+  micDenied: 'ማይክሮፎኑ አልተፈቀደም። በምትኩ መጻፍ ትችያለሽ።', nothingHeard: 'ምንም አልተሰማም። ወደ ስልኩ ቀርበሽ ተናገሪ፤ ከዚያ ለማቆም ንኪ።', voiceFailed: 'ድምፅሽ ሊጻፍ አልቻለም። እንደገና ሞክሪ ወይም ጻፊ።',
   play: 'አጫውት', stop: 'አቁም', loadingVoice: 'በመጫን ላይ', playFailed: 'ማጫወት አልተቻለም። ማንበብ ትችያለሽ።', thinking: 'መልስ እየተጻፈ ነው',
   aiFailed: 'አማካሪው አሁን መልስ መስጠት አልቻለም። ጥፋቱ የአንቺ አይደለም። ማድረግ የምትችይው፦', writeReport: 'ሪፖርት ጻፊ', getHelp: 'አሁን እርዳታ አግኚ',
   dangerTitle: 'አሁን አደጋ ላይ ነሽ?', askReport: 'ይህን ሪፖርት ማድረግ ትፈልጊያለሽ?', amharicOnly: 'መተርጎም ስላልተቻለ በአማርኛ ነው።',
@@ -122,7 +140,7 @@ const am: Strings = {
 
   callTitle2: 'ደውይ ወይም መልእክት ላኪ', callNote: 'ስምሽን መናገር አያስፈልግም። ጥሪዎችና መልእክቶች በኋላ በዚህ ስልክ ላይ ሊታዩ ይችላሉ።',
   reportTitle: 'ሪፖርት ጻፊ', beforeTitle: 'የግል መረጃሽን ከመጻፍሽ በፊት',
-  before: ['ሪፖርት የሚቀበለው ድርጅት (በመደበኛነት EECMY-DASSC) የጉዳይ ሠራተኛ የጻፍሽውን፣ ስምሽን፣ አድራሻሽንና ስልክ ቁጥርሽን ያያል።', 'የዚህ ሥርዓት አስተዳዳሪዎች ሊያዩት አይችሉም።', 'አሁን መሰረዝ ትችያለሽ። ሪፖርት ላክ እስክትጫኚ ድረስ ምንም አይላክም።'],
+  before: ['የEECMY-DASSC የጉዳይ ሠራተኛ የጻፍሽውን፣ ስምሽን፣ አድራሻሽንና ስልክ ቁጥርሽን ያያል።', 'የዚህ ሥርዓት አስተዳዳሪዎች ሊያዩት አይችሉም።', 'አሁን መሰረዝ ትችያለሽ። ሪፖርት ላክ እስክትጫኚ ድረስ ምንም አይላክም።'],
   whatHappened: 'ምን ተፈጠረ?', name: 'ስምሽ', address: 'የምትኖሪበት ቦታ', phone: 'ስልክ ቁጥርሽ',
   safeContact: 'መቼና እንዴት ብናገኝሽ ደህና ነው? (ግዴታ አይደለም)', sendReport: 'ሪፖርት ላክ', required: 'እባክሽ ይህን ሙይ።', badPhone: 'ስልክ ቁጥሩን አረጋግጪ።',
   sendFailed: 'ሪፖርቱ አልተላከም። የጻፍሽው አሁንም እዚህ አለ። እንደገና ሞክሪ።', tooMany: 'ብዙ ጊዜ ተሞክሯል። ትንሽ ጠብቀሽ እንደገና ሞክሪ።',
@@ -136,6 +154,24 @@ const am: Strings = {
   pinChanged: 'ፒንሽ ተቀይሯል', pinCaseNote: 'ቀደም ብለሽ የላክሻቸው ጉዳዮች የሚከፈቱት በድሮው ፒን ነው።',
   clearChat: 'ውይይቴን አጥፋ', clearChatAsk: 'ሙሉ ውይይቱ ከዚህ ስልክ ይጥፋ? መመለስ አይቻልም።', clearCodes: 'የተቀመጡ የጉዳይ ቁጥሮችን አጥፋ',
   clearCodesAsk: 'የተቀመጡት የጉዳይ ቁጥሮች ይጥፉ? ራስሽ ማስታወስ ይኖርብሻል።', cleared: 'ጠፍቷል',
+
+  lookTitle: 'ስምና ምልክት ምረጪ', lookBody: 'መተግበሪያው በስልክሽ ላይ የሚታየው እንዲህ ነው። ማንም የማይጠይቅሽን ምረጪ። በኋላ በቅንብሮች ውስጥ መቀየር ትችያለሽ።',
+  lookName: 'ስም', lookIcon: 'ምልክት', lookSetting: 'ስምና ምልክት', lookSave: 'አስቀምጥ', lookSaved: 'ስሙና ምልክቱ ተቀይሯል',
+  lookClose: 'ምልክቱ ሲቀየር መተግበሪያው ሊዘጋ ይችላል። ካላገኘሽው አዲሱን ስም ፈልጊ።',
+  lookLimited: 'በዚህ ስልክ ላይ የሚቀየረው በሂሳብ ማስያው ውስጥ ያለው ስም ብቻ ነው። ምልክቱ የሚቀየረው በተጫነው የአንድሮይድ መተግበሪያ ላይ ነው።',
+  tutorial: 'የአጠቃቀም ቪዲዮ', tutorialAsk: 'ቪዲዮው በዩቲዩብ ይከፈት?', tutorialBody: 'ከዚህ መተግበሪያ ያስወጣሻል። ዩቲዩብ ቪዲዮውን በታሪኩ ውስጥ ሊያስቀምጠው ይችላል፤ ስልክሽን የሚያይ ሰው ካለ ከዚያ አጥፊው።',
+  tutorialOpen: 'ቪዲዮውን ክፈት', tutorialNone: 'ቪዲዮው ገና አልተዘጋጀም። መልሶችን እርዳታ በሚለው ውስጥ ማንበብ ትችያለሽ።',
+  help: 'እርዳታ', helpBody: 'መልሱን ለማንበብ ጥያቄውን ተጫኚ።', helpEmpty: 'ጥያቄዎቹ በዚህ ስልክ እንዲቀመጡ አንድ ጊዜ ከኢንተርኔት ጋር ተገናኚ።', helpMore: 'መልስሽን አላገኘሽም?',
+  source: 'ከተረጋገጠ መረጃ',
+  navHome: 'መነሻ', navAdvisor: 'ምክር', navContact: 'ሪፖርት', navCase: 'ጉዳዬ', navSettings: 'ቅንብር',
+  appearTitle: 'ገጽታ', lookSystem: 'እንደ ስልኩ', lookLight: 'ብርሃን', lookDark: 'ጨለማ', switchLook: 'ብርሃን ወይም ጨለማ ቀይር',
+  tourTitle: 'እንዴት እንደሚሠራ እይ', skip: 'ዝለይ',
+  tour1: 'የሂሳብ ማስያ ይመስላል', tour1Body: 'በትክክል ያሰላል። የሚከፍተው ሰው ይህን ብቻ ያያል። ሞክሪው።',
+  tour2: 'ፒንሽ ይከፍተዋል', tour2Body: 'እዚህ ተለማመጂ፦ 250814 ጻፊና = ን ተጫኚ።\nየአንቺ ፒን የተለየ ይሆናል።', tour2Done: 'መተግበሪያው የሚከፈተው እንደዚህ ነው።',
+  tour3: 'የአደጋ ጊዜ ጥሪ', tour3Body: 'ቀዩን ቁልፍ ተጫኚና አረጋግጪ። ይህ ልምምድ ነው። ምንም አይላክም።',
+  tourOnline: 'ኢንተርኔት ሲኖር', tourOffline: 'ኢንተርኔት ሳይኖር', tourOnlineResult: 'የጉዳይ ሠራተኞች ያለሽበትን ቦታ አሁን ያገኙ ነበር።', tourOfflineResult: 'የመልእክት መተግበሪያሽ ጽሑፉ ተዘጋጅቶ ይከፈት ነበር። ላክ የምትጫኚው አንቺ ነሽ።',
+  tour4: 'ምን እንደምታጋሪ አንቺ ትወስኛለሽ', tour4Body: 'ስምሽን ከመስጠትሽ በፊት ማን እንደሚያየው ይነግርሻል።', tourAgreed: 'ቀጥሎ ዝርዝርሽን ትጽፊ ነበር።', tourCancelled: 'ተሰርዟል። ምንም አልተላከም።',
+  tour5: 'ጉዳይሽን ተከታተዪ', tour5Body: 'ከሪፖርት በኋላ የጉዳይ ቁጥር ታገኛለሽ። በቁጥሩና በፒንሽ የት እንደደረሰ ታያለሽ። ሞክሪው።',
 };
 
 /** Sidama speakers get Amharic buttons until a native speaker supplies a Sidama set (see README). */

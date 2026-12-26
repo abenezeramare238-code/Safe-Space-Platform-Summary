@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, ApiError, SIGNED_OUT } from "@/lib/api";
-import type { Me } from "@/lib/types";
+import type { Me, PublicSettings } from "@/lib/types";
+
+type Brand = Pick<PublicSettings, "platform_name" | "tagline">;
 
 interface Session {
   /** undefined while loading, null when signed out */
@@ -11,17 +13,24 @@ interface Session {
   unreachable: boolean;
   setMe: (me: Me | null) => void;
   signOut: () => Promise<void>;
+  brand: Brand;
+  setBrand: (brand: Brand) => void;
 }
 
 const Context = createContext<Session | null>(null);
 
 export const homeFor = (me: Me) =>
-  me.must_change_password ? "/change-password" : me.role === "admin" ? "/admin" : "/cases";
+  me.must_change_password ? "/change-password"
+    : me.role === "partner" && !me.profile_completed ? "/profile" : me.role === "admin" ? "/admin" : "/cases";
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [unreachable, setUnreachable] = useState(false);
+  const [brand, setBrand] = useState<Brand>({ platform_name: "Safe Space", tagline: "" });
+
+  useEffect(() => { api<PublicSettings>("/reports/app-settings").then(setBrand, () => undefined); }, []);
+  useEffect(() => { document.title = brand.platform_name; }, [brand]);
 
   useEffect(() => {
     const signedOut = () => setMe(null);
@@ -47,7 +56,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   }, [router]);
 
-  const value = useMemo(() => ({ me, unreachable, setMe, signOut }), [me, unreachable, signOut]);
+  const value = useMemo(() => ({ me, unreachable, setMe, signOut, brand, setBrand }), [me, unreachable, signOut, brand]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

@@ -1,0 +1,18 @@
+{
+  "names": [
+    { "id": "calculator", "label": "Calculator" },
+    { "id": "calc", "label": "Calc" },
+    { "id": "plus", "label": "Calculator Plus" },
+    { "id": "converter", "label": "Unit Converter" },
+    { "id": "tip", "label": "Tip Calculator" },
+    { "id": "amharic", "label": "የሂሳብ ማስያ" }
+  ],
+  "icons": [
+    { "id": "gray", "background": "#4A4D52" },
+    { "id": "blue", "background": "#1F5FA8" },
+    { "id": "green", "background": "#2B7A4B" },
+    { "id": "orange", "background": "#C45A11" },
+    { "id": "percent", "background": "#22303C" },
+    { "id": "signs", "background": "#F1F1F1" }
+  ]
+}

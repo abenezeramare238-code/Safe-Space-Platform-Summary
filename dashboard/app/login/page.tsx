@@ -11,7 +11,7 @@ import { homeFor, useSession } from "@/lib/session";
 import type { Me } from "@/lib/types";
 
 export default function Login() {
-  const { me, setMe } = useSession();
+  const { me, setMe, brand } = useSession();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,8 +34,8 @@ export default function Login() {
   }
 
   return (
-    <AuthCard title="Case desk" description="Staff sign-in. Your administrator creates accounts.">
-      <form onSubmit={submit} className="grid gap-4">
+    <AuthCard title={brand.platform_name} description={`${brand.tagline ? `${brand.tagline}. ` : ""}Staff sign-in, by invitation only.`}>
+      <form method="post" onSubmit={submit} className="grid gap-4">
         <Field label="Email">{(id) => <Input id={id} name="email" type="email" autoComplete="username" required autoFocus />}</Field>
         <Field label="Password">{(id) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}</Field>
         <FormError text={error} />

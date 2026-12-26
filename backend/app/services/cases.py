@@ -37,7 +37,7 @@ async def next_caseworker(db: AsyncSession, organization_id: uuid.UUID) -> Staff
     return await db.scalar(
         select(StaffUser)
         .where(StaffUser.organization_id == organization_id, StaffUser.role == "partner",
-               StaffUser.is_active)
+               StaffUser.is_active, StaffUser.profile_completed)
         .order_by(StaffUser.last_assigned_at.asc().nulls_first(), StaffUser.id)
         .limit(1)
     )

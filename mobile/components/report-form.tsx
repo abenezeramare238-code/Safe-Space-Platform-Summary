@@ -2,10 +2,10 @@ import * as Crypto from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { OfflineCard } from '@/components/help';
-import { Body, Bullets, Button, Card, Field, Problem, Title } from '@/components/ui';
+import { Body, Bullets, Button, Card, Field, Problem, Title, useTop } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
-import { color } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 const PHONE = /^\+?[0-9][0-9 ()-]{5,28}$/;
 
@@ -15,6 +15,7 @@ export function ReportForm({ details, onCancel, onSms }: {
   details?: string; onCancel: () => void; onSms: () => void;
 }) {
   const { t, pin, language, addCase } = useApp();
+  const { color } = useTheme();
   const [agreed, setAgreed] = useState(false);
   const [values, setValues] = useState({ details: details ?? '', name: '', address: '', phone: '', contact_note: '' });
   const [checked, setChecked] = useState(false);
@@ -24,6 +25,7 @@ export function ReportForm({ details, onCancel, onSms }: {
   const reference = useRef(Crypto.randomUUID());
   const set = (key: keyof typeof values) => (text: string) => setValues((old) => ({ ...old, [key]: text }));
   const missing = (key: keyof typeof values) => (checked && !values[key].trim() ? t.required : undefined);
+  useTop(`${agreed}${code}`);
   const phoneOk = PHONE.test(values.phone.trim());
 
   async function send() {
@@ -52,7 +54,7 @@ export function ReportForm({ details, onCancel, onSms }: {
         <Title>{t.receivedTitle}</Title>
         <Body>{t.receivedBody}</Body>
         <Body style={{ fontWeight: '700' }}>{t.yourCode}</Body>
-        <Text selectable style={{ fontSize: 40, fontWeight: '800', letterSpacing: 3, color: color.plum }}>{code}</Text>
+        <Text selectable style={{ fontSize: 40, fontWeight: '800', letterSpacing: 3, color: color.text }} numberOfLines={1} adjustsFontSizeToFit>{code}</Text>
         <Body>{t.codeNote}</Body>
         <Button label={t.done} onPress={onCancel} />
       </Card>

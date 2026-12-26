@@ -10,7 +10,7 @@ export default function ContactScreen() {
   const emergency = useEmergency();
   const [writing, setWriting] = useState(false);
   return (
-    <Screen title={t.contact} cover={emergency.cover}>
+    <Screen title={t.contact} cover={emergency.cover} nav={!writing}>
       {!writing && (
         <Card>
           <Title>{t.callTitle2}</Title>

@@ -18,7 +18,7 @@ async def alerts(socket: WebSocket) -> None:
         return
     async with SessionLocal() as db:
         user = await user_from_token(db, socket.cookies.get("access_token"))
-    if user is None or user.role != "partner" or user.must_change_password:
+    if user is None or user.role != "partner" or user.must_change_password or not user.profile_completed:
         await socket.close(code=4401)
         return
     await socket.accept()

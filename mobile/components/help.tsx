@@ -8,13 +8,14 @@ import { findPlace, openSms, sendEmergency, type Outcome } from '@/lib/emergency
 export const callNumber = (phone: string) => void Linking.openURL(`tel:${phone.replace(/[^+\d]/g, '')}`);
 
 export function CallButtons({ contacts, police = false }: { contacts: Contact[]; police?: boolean }) {
-  const { t } = useApp();
+  const { t, settings } = useApp();
+  const number = settings.police_phone;
   return (
     <>
       {contacts.filter((c) => c.phone).map((c) => (
         <Button key={c.id} kind="soft" icon="phone" label={`${t.call}: ${c.label}`} onPress={() => callNumber(c.phone!)} />
       ))}
-      {police && <Button kind="soft" icon="phone" label={t.police} onPress={() => callNumber('991')} />}
+      {police && number && <Button kind="soft" icon="phone" label={`${t.police} ${number}`} onPress={() => callNumber(number)} />}
     </>
   );
 }
@@ -43,7 +44,7 @@ export function useEmergency(): { cover: ReactNode; ask: () => void; smsOnly: ()
     cover = (
       <>
         <Title style={{ textAlign: 'center' }}>{t.confirmEmergency}</Title>
-        <Button kind="danger" icon="alert" label={t.yes} onPress={send} />
+        <Button kind="sos" icon="alert" label={t.yes} onPress={send} />
         <Button kind="soft" label={t.no} onPress={() => setStage(null)} />
       </>
     );
@@ -71,10 +72,10 @@ export function useEmergency(): { cover: ReactNode; ask: () => void; smsOnly: ()
 export function OfflineCard({ onSms, onRetry }: { onSms: () => void; onRetry?: () => void }) {
   const { t, contacts } = useApp();
   return (
-    <Card tone="soft">
+    <Card>
       <Body style={{ fontWeight: '700' }}>{t.offlineTitle}</Body>
       <Body>{t.offlineBody}</Body>
-      <Button kind="danger" icon="message-alert" label={t.offlineSms} onPress={onSms} />
+      <Button kind="sos" icon="message-alert" label={t.offlineSms} onPress={onSms} />
       <View style={{ gap: 10 }}><CallButtons contacts={contacts} police={!contacts.some((c) => c.phone)} /></View>
       {onRetry && <Button kind="soft" icon="refresh" label={t.tryAgain} onPress={onRetry} />}
     </Card>

@@ -6,13 +6,12 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 export function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      theme="light"
       className="toaster group"
       icons={{
-        success: <CheckCircleIcon weight="fill" className="size-4 text-emerald-700" />,
+        success: <CheckCircleIcon weight="fill" className="size-4 text-primary" />,
         info: <InfoIcon weight="fill" className="size-4 text-primary" />,
-        warning: <WarningIcon weight="fill" className="size-4 text-amber-700" />,
-        error: <WarningCircleIcon weight="fill" className="size-4 text-destructive" />,
+        warning: <WarningIcon weight="fill" className="size-4 text-foreground" />,
+        error: <WarningCircleIcon weight="fill" className="size-4 text-foreground" />,
       }}
       style={
         {

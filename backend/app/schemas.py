@@ -90,6 +90,9 @@ class ChatOut(BaseModel):
     reply_language: Language
     model_user_text: str
     model_reply_text: str
+    # Titles of the knowledge base entries that the answer rests on.
+    sources: list[str]
+    from_knowledge_base: bool
     show_emergency: bool
     offer_report: bool
 
@@ -133,6 +136,31 @@ class MeOut(Out):
     organization_id: uuid.UUID | None
     organization_name: str | None = None
     must_change_password: bool
+    phone: str | None
+    job_title: str | None
+    languages: str | None
+    profile_completed: bool
+
+
+class ProfileIn(BaseModel):
+    name: Text_(160, 2)
+    phone: Phone
+    job_title: Text_(120)
+    languages: list[Literal["Amharic", "Sidama", "English", "Afaan Oromo", "Wolaytta", "Other"]] = Field(
+        min_length=1, max_length=6)
+
+
+class InviteToken(BaseModel):
+    token: Annotated[str, StringConstraints(min_length=20, max_length=100)]
+
+
+class InviteAccept(InviteToken):
+    password: Password
+
+
+class InviteInfo(BaseModel):
+    email: str
+    expires_at: datetime | None
 
 
 # ---- partner ------------------------------------------------------------
@@ -145,6 +173,7 @@ class CaseRow(BaseModel):
     assigned_name: str | None
     created_at: datetime
     updated_at: datetime
+    waiting_too_long: bool
 
 
 class HistoryRow(BaseModel):
@@ -206,11 +235,23 @@ class EmergencyOut(BaseModel):
 
 
 # ---- admin --------------------------------------------------------------
-class PartnerCreate(BaseModel):
-    name: Text_(160)
+class InviteIn(BaseModel):
     email: EmailStr
-    temporary_password: Password
-    organization_id: uuid.UUID
+    # None means no time limit.
+    expires_in_days: Literal[1, 7, 15] | None
+
+
+class InvitationOut(Out):
+    id: uuid.UUID
+    email: str
+    created_at: datetime
+    expires_at: datetime | None
+
+
+class InvitationCreated(InvitationOut):
+    # Shown once. The database keeps only a hash of it.
+    link: str
+    emailed: bool
 
 
 class PartnerUpdate(BaseModel):
@@ -222,25 +263,44 @@ class PartnerOut(Out):
     id: uuid.UUID
     name: str
     email: str
-    organization_id: uuid.UUID | None
+    phone: str | None
+    job_title: str | None
+    languages: str | None
+    profile_completed: bool
     is_active: bool
     must_change_password: bool
 
 
-class OrganizationIn(BaseModel):
-    name: Text_(160)
-    is_default: bool = False
+Url = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300,
+                                       pattern=r"^https://(www\.|m\.)?(youtube\.com|youtu\.be)/\S+$")]
 
 
-class OrganizationOut(Out):
-    id: uuid.UUID
-    name: str
-    is_default: bool
-    created_at: datetime
+class PublicSettings(Out):
+    platform_name: str
+    tagline: str
+    tutorial_url: str | None
+    police_phone: str | None
+    advisor_enabled: bool
+    voice_enabled: bool
+
+
+class SettingsIn(BaseModel):
+    platform_name: Text_(60)
+    tagline: Text_(160)
+    tutorial_url: Url | None = None
+    police_phone: Annotated[str, StringConstraints(pattern=r"^\+?[0-9]{3,15}$")] | None = None
+    advisor_enabled: bool
+    voice_enabled: bool
+    waiting_hours: int = Field(ge=1, le=720)
+    invite_days: Literal[1, 7, 15] | None
+
+
+class SettingsOut(SettingsIn, Out):
+    email_ready: bool = False
+    advisor_ready: bool = False
 
 
 class ContactIn(BaseModel):
-    organization_id: uuid.UUID
     label: Text_(160)
     phone: Phone | None = None
     telegram: Telegram | None = None
@@ -249,7 +309,6 @@ class ContactIn(BaseModel):
 
 
 class ContactOut(PublicContact):
-    organization_id: uuid.UUID
     is_active: bool
 
 
@@ -266,7 +325,7 @@ class FaqOut(PublicFaq):
 
 class KnowledgeIn(BaseModel):
     language: Language
-    category: Literal["hotline", "law", "service", "safety", "reference_case"]
+    category: Literal["hotline", "law", "service", "safety", "app_help", "reference_case"]
     title: Text_(240)
     content: Text_(6000)
     is_active: bool = True
@@ -281,20 +340,25 @@ class KnowledgeImport(BaseModel):
     entries: list[KnowledgeIn] = Field(min_length=1, max_length=500)
 
 
-class OrgCount(BaseModel):
-    organization_id: uuid.UUID
-    organization_name: str
-    total: int
-    by_status: dict[str, int]
-    unassigned: int
+class AiCheck(BaseModel):
+    name: Literal["chat", "sidama", "read_aloud", "speech_to_text"]
+    ok: bool
+    code: str | None
+    detail: str | None
 
 
 class AnalyticsOut(BaseModel):
     total: int
     by_status: dict[str, int]
-    emergencies_total: int
-    emergencies_unacknowledged: int
+    unassigned: int
+    waiting_too_long: int
     created_last_7_days: int
     created_last_30_days: int
     active_caseworkers: int
-    organizations: list[OrgCount]
+    emergencies_total: int
+    emergencies_unacknowledged: int
+    # Success metrics, over the last 30 days. None until there is something to measure.
+    median_emergency_response_minutes: float | None
+    emergencies_answered_in_5_minutes_percent: float | None
+    median_first_action_hours: float | None
+    closed_or_referred_percent: float | None

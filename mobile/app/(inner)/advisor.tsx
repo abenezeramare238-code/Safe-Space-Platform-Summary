@@ -2,7 +2,7 @@ import { Audio } from 'expo-av';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
 import { Body, Button, Card, Icon, Note, Screen, Working } from '@/components/ui';
 import { api, ApiError, type Faq } from '@/lib/api';
@@ -10,15 +10,16 @@ import { useApp } from '@/lib/app-state';
 import { discard, finishRecording, MAX_RECORDING_MS, play, startRecording, stopAll } from '@/lib/audio';
 import { MAX_SAVED, toHistory, type Message } from '@/lib/chat';
 import * as store from '@/lib/store';
-import { color, radius } from '@/lib/theme';
+import { ease, lift, radius, themed, useTheme, type Touch } from '@/lib/theme';
 
 type Voice = 'idle' | 'recording' | 'transcribing';
 
 export default function Advisor() {
-  const { t, language, contacts, withoutLocking } = useApp();
+  const { t, language, contacts, faqs, settings, withoutLocking } = useApp();
+  const styles = useStyles();
+  const { color } = useTheme();
   const emergency = useEmergency();
   const [messages, setMessages] = useState<Message[] | null>(null);
-  const [faqs, setFaqs] = useState<Faq[]>([]);
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
   const [failure, setFailure] = useState<{ offline: boolean; danger: boolean } | null>(null);
@@ -34,7 +35,6 @@ export default function Advisor() {
     void store.read<Message[]>('chat', []).then((saved) => here.current && setMessages(saved));
     return () => { here.current = false; void stopAll(); };
   }, []);
-  useEffect(() => { api.faqs(language).then(setFaqs, () => setFaqs([])); }, [language]);
 
   const save = useCallback((next: Message[]) => {
     const kept = next.slice(-MAX_SAVED);
@@ -55,7 +55,7 @@ export default function Advisor() {
       const r = await api.chat(message, language, toHistory(before, 12));
       save([...before, { ...mine, modelText: r.model_user_text }, {
         id: Crypto.randomUUID(), role: 'assistant', text: r.reply, language: r.reply_language, modelText: r.model_reply_text,
-        offerReport: r.offer_report, danger: r.show_emergency,
+        sources: r.sources, offerReport: r.offer_report, danger: r.show_emergency,
       }]);
     } catch (e) {
       const error = e instanceof ApiError ? e : new ApiError(0);
@@ -77,8 +77,8 @@ export default function Advisor() {
       if (!here.current) return;
       setText((old) => (old.trim() ? `${old.trim()} ${heard}` : heard));
       setNote(t.checkText);
-    } catch {
-      if (here.current) setNote(t.voiceFailed);
+    } catch (e) {
+      if (here.current) setNote(e instanceof ApiError && e.status === 422 ? t.nothingHeard : t.voiceFailed);
     } finally {
       // Whatever happened, the recording does not stay on the phone.
       await discard(file);
@@ -120,20 +120,22 @@ export default function Advisor() {
 
   const composer = (
     <View style={styles.composer}>
-      {note && <Note style={{ color: color.plum }}>{note}</Note>}
+      {note && <Note style={{ color: color.text }}>{note}</Note>}
       {voice === 'recording' ? (
-        <Button kind="danger" icon="stop" label={t.recording} onPress={onMic} />
+        <Button icon="stop" label={t.recording} onPress={onMic} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.record} disabled={voice !== 'idle' || thinking} onPress={onMic} style={styles.round}>
-            <Icon name="microphone" size={28} color={color.plum} />
-          </Pressable>
+          {settings.voice_enabled && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t.record} disabled={voice !== 'idle' || thinking} onPress={onMic} style={(touch: Touch) => [styles.round, ease, lift(color, touch)]}>
+              <Icon name="microphone" size={28} color={color.onFoam} />
+            </Pressable>
+          )}
           <TextInput value={text} onChangeText={setText} multiline maxLength={2000} editable={voice === 'idle'}
             accessibilityLabel={t.chatPlaceholder} placeholder={voice === 'transcribing' ? t.transcribing : t.chatPlaceholder} placeholderTextColor={color.soft}
             autoComplete="off" importantForAutofill="no" autoCorrect={false} spellCheck={false} style={styles.input} />
           <Pressable accessibilityRole="button" accessibilityLabel={t.send} accessibilityState={{ disabled: !text.trim() || thinking }}
-            disabled={!text.trim() || thinking} onPress={() => send()} style={[styles.round, { backgroundColor: color.plum, opacity: text.trim() && !thinking ? 1 : 0.45 }]}>
-            <Icon name="send" size={26} color={color.white} />
+            disabled={!text.trim() || thinking} onPress={() => send()} style={(touch: Touch) => [styles.round, ease, { backgroundColor: color.brand, opacity: text.trim() && !thinking ? 1 : 0.45 }, lift(color, touch)]}>
+            <Icon name="send" size={26} color={color.onBrand} />
           </Pressable>
         </View>
       )}
@@ -143,34 +145,30 @@ export default function Advisor() {
   return (
     <Screen title={t.advisor} scroll={false} cover={emergency.cover} footer={composer}>
       <ScrollView ref={list} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
-        <Card tone="soft"><Body>{t.chatHello}</Body><Note>{t.chatNoNames}</Note></Card>
+        onContentSizeChange={() => { if (messages?.length) list.current?.scrollToEnd({ animated: false }); }}>
+        <Card tone="soft"><Body style={{ color: color.onFoam }}>{t.chatHello}</Body><Note style={{ color: color.onFoam }}>{t.chatNoNames}</Note></Card>
         {messages?.length === 0 && faqs.length > 0 && (
           <View style={{ gap: 8 }}>
             <Body style={{ fontWeight: '700' }}>{t.chatCommon}</Body>
-            {faqs.slice(0, 5).map((f) => (
-              <Pressable key={f.id} accessibilityRole="button" onPress={() => answerFaq(f)} style={styles.faq}><Body>{f.question}</Body></Pressable>
+            {faqs.slice(0, 8).map((f) => (
+              <Pressable key={f.id} accessibilityRole="button" onPress={() => answerFaq(f)}
+                style={(touch: Touch) => [styles.faq, ease, (touch.hovered || touch.focused) && { borderColor: color.brand, backgroundColor: color.raised }, lift(color, touch)]}><Body>{f.question}</Body></Pressable>
             ))}
           </View>
         )}
         {messages?.map((m) => (
           <View key={m.id} style={{ gap: 10 }}>
             <View style={[styles.bubble, m.role === 'user' ? styles.mine : styles.theirs]}>
-              <Text style={[styles.bubbleText, m.role === 'user' && { color: color.white }]}>{m.text}</Text>
-              {m.role === 'assistant' && (
+              <Text style={[styles.bubbleText, m.role === 'user' && { color: color.onFoam }]}>{m.text}</Text>
+              {!!m.sources?.length && <Note>{t.source}: {m.sources.join('; ')}</Note>}
+              {m.role === 'assistant' && (settings.voice_enabled || m.language === 'en') && (
                 <Pressable accessibilityRole="button" accessibilityLabel={speaking?.id === m.id ? t.stop : t.play} onPress={() => onPlay(m)} style={styles.play}>
-                  <Icon name={speaking?.id === m.id ? 'stop-circle' : 'play-circle'} size={30} color={color.rose} />
+                  <Icon name={speaking?.id === m.id ? 'stop-circle' : 'play-circle'} size={30} color={color.brand} />
                   <Text style={styles.playText}>{speaking?.id !== m.id ? t.play : speaking.loading ? t.loadingVoice : t.stop}</Text>
                 </Pressable>
               )}
               {m.role === 'assistant' && language !== 'am' && m.language === 'am' && m.modelText && <Note>{t.amharicOnly}</Note>}
             </View>
-            {m.danger && (
-              <Card tone="danger">
-                <Body style={{ fontWeight: '700' }}>{t.dangerTitle}</Body>
-                <Button kind="danger" icon="alert" label={t.getHelp} onPress={emergency.ask} />
-              </Card>
-            )}
             {m.offerReport && m === last && declined !== m.id && (
               <Card>
                 <Body style={{ fontWeight: '700' }}>{t.askReport}</Body>
@@ -178,19 +176,19 @@ export default function Advisor() {
                 <Button kind="soft" label={t.no} onPress={() => setDeclined(m.id)} />
               </Card>
             )}
+            {m.danger && (
+              <Card tone="sos">
+                <Body style={{ fontWeight: '700' }}>{t.dangerTitle}</Body>
+                <Button kind="sos" icon="alert" label={t.getHelp} onPress={emergency.ask} />
+              </Card>
+            )}
           </View>
         ))}
         {thinking && <Working label={t.thinking} />}
-        {failure?.danger && (
-          <Card tone="danger">
-            <Body style={{ fontWeight: '700' }}>{t.dangerTitle}</Body>
-            <Button kind="danger" icon="alert" label={t.getHelp} onPress={emergency.ask} />
-          </Card>
-        )}
         {failure?.offline && <OfflineCard onSms={emergency.smsOnly} onRetry={waitingForRetry ? () => send(true) : undefined} />}
         {failure && !failure.offline && (
           <Card tone="soft">
-            <Body>{t.aiFailed}</Body>
+            <Body style={{ color: color.onFoam }}>{t.aiFailed}</Body>
             {waitingForRetry && <Button icon="refresh" label={t.tryAgain} onPress={() => send(true)} />}
             <Button kind="soft" icon="file-document-edit-outline" label={t.writeReport} onPress={() => router.push('/contact')} />
             <CallButtons contacts={contacts} />
@@ -199,21 +197,28 @@ export default function Advisor() {
         {canReport && !thinking && !failure && !(last?.offerReport && declined !== last.id) && (
           <Button kind="soft" icon="file-document-edit-outline" label={t.reportThis} onPress={() => router.push('/guided-report')} />
         )}
+        {/* Last, because the list opens at its end: help must be in view. */}
+        {failure?.danger && (
+          <Card tone="sos">
+            <Body style={{ fontWeight: '700' }}>{t.dangerTitle}</Body>
+            <Button kind="sos" icon="alert" label={t.getHelp} onPress={emergency.ask} />
+          </Card>
+        )}
       </ScrollView>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((color) => ({
   list: { padding: 16, gap: 14 },
-  faq: { minHeight: 54, justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 16, paddingVertical: 10 },
-  bubble: { maxWidth: '90%', borderRadius: radius, padding: 14, gap: 8 },
-  mine: { alignSelf: 'flex-end', backgroundColor: color.plum, borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: color.card, borderWidth: 1, borderColor: color.line, borderBottomLeftRadius: 6 },
+  faq: { minHeight: 56, justifyContent: 'center', borderRadius: 16, borderWidth: 2, borderColor: color.line, backgroundColor: color.card, paddingHorizontal: 16, paddingVertical: 10 },
+  bubble: { maxWidth: '90%', borderRadius: radius, borderWidth: 1, borderColor: color.line, padding: 14, gap: 8 },
+  mine: { alignSelf: 'flex-end', backgroundColor: color.foam, borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: color.card, borderBottomLeftRadius: 6 },
   bubbleText: { fontSize: 18, lineHeight: 27, color: color.text },
   play: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, alignSelf: 'flex-start', paddingRight: 12 },
-  playText: { fontSize: 17, fontWeight: '700', color: color.rose },
-  composer: { borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.card, padding: 12, gap: 8 },
-  round: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.lavender, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 56, maxHeight: 140, borderRadius: 20, borderWidth: 1.5, borderColor: '#9C7F97', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, color: color.text, backgroundColor: color.white },
-});
+  playText: { fontSize: 17, fontWeight: '700', color: color.brand },
+  composer: { borderWidth: 1, borderColor: color.line, borderRadius: 24, backgroundColor: color.card, padding: 8, gap: 8, width: '95%', maxWidth: 928, alignSelf: 'center', marginBottom: 8 },
+  round: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.foam, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 56, maxHeight: 140, borderRadius: 18, borderWidth: 2, borderColor: color.control, paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, color: color.text, backgroundColor: color.card },
+}));

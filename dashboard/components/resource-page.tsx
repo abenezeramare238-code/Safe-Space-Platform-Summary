@@ -102,6 +102,8 @@ function EditDialog<T extends { id: string }>({ path, noun, fields, blank, row, 
 export function ResourcePage<T extends { id: string }>(props: {
   path: string; title: string; description: string; noun: string; empty: string;
   fields: FieldSpec[]; blank: Values; columns: Column<T>[]; nameOf: (row: T) => string;
+  /** Shown inside another page, so it gets a smaller heading. */
+  embedded?: boolean;
   actions?: (rows: T[], reload: () => void) => React.ReactNode;
 }) {
   const { data, error, reload } = useData<T[]>(props.path);
@@ -117,7 +119,7 @@ export function ResourcePage<T extends { id: string }>(props: {
 
   return (
     <>
-      <PageTitle title={props.title} description={props.description}>
+      <PageTitle title={props.title} description={props.description} small={props.embedded}>
         {data && props.actions?.(data, reload)}
         <Button onClick={() => setEditing("new")}><PlusIcon /> Add {props.noun.toLowerCase()}</Button>
       </PageTitle>
@@ -138,8 +140,8 @@ export function ResourcePage<T extends { id: string }>(props: {
               )}
               {data.map((row) => (
                 <TableRow key={row.id}>
-                  {props.columns.map((c) => <TableCell key={c.label} className={`py-3 align-top first:pl-5 ${c.className ?? ""}`}>{c.cell(row)}</TableCell>)}
-                  <TableCell className="w-0 align-top whitespace-nowrap">
+                  {props.columns.map((c, i) => <TableCell key={c.label} data-label={i ? c.label : undefined} className={`py-3 align-top lg:first:pl-5 ${c.className ?? ""}`}>{c.cell(row)}</TableCell>)}
+                  <TableCell className="align-top whitespace-nowrap lg:w-0">
                     <Button variant="ghost" size="icon-sm" aria-label={`Edit ${props.nameOf(row)}`} onClick={() => setEditing(row)}><PencilSimpleIcon /></Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -152,7 +154,7 @@ export function ResourcePage<T extends { id: string }>(props: {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>Keep it</AlertDialogCancel>
-                          <AlertDialogAction variant="destructive" onClick={() => remove(row)}>Delete</AlertDialogAction>
+                          <AlertDialogAction onClick={() => remove(row)}>Delete</AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>

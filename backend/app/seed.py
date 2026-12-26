@@ -10,16 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import get_settings
 from .db import SessionLocal, engine
-from .models import Contact, Faq, KnowledgeBaseEntry, Organization, Report, StaffUser
+from .models import Contact, Faq, KnowledgeBaseEntry, Organization, Report, StaffUser, SystemSettings
 from .security import encrypt, hash_password, hash_pin
 from .services import cases
 
+ORGANIZATION = "EECMY-DASSC"
 DATA = Path(__file__).parent / "data"
 
 ADMIN = ("Demo Admin", "admin@example.com", "Demo-Admin-2026")
 PARTNERS = [
-    ("Demo Caseworker Abeba", "abeba@example.com", "Demo-Dassc-2026", "EECMY-DASSC"),
-    ("Demo Caseworker Chaltu", "chaltu@example.com", "Demo-Haven-2026", "Hawassa Safe Haven"),
+    ("Demo Caseworker Abeba", "abeba@example.com", "Demo-Dassc-2026", "+251900000011", "Social worker"),
+    ("Demo Caseworker Chaltu", "chaltu@example.com", "Demo-Chaltu-2026", "+251900000012", "Legal aid officer"),
 ]
 DEMO_PIN = "482915"
 DEMO_REPORT = {
@@ -32,27 +33,23 @@ DEMO_REPORT = {
 async def seed(db: AsyncSession) -> bool:
     if await db.scalar(select(func.count()).select_from(StaffUser)):
         return False
-    organizations = {
-        name: Organization(name=name, is_default=name == "EECMY-DASSC")
-        for name in ("EECMY-DASSC", "Hawassa Safe Haven")
-    }
-    db.add_all(organizations.values())
+    organization = Organization(name=ORGANIZATION, is_default=True)
+    db.add_all([organization, SystemSettings()])
     await db.flush()
 
     name, email, password = ADMIN
     db.add(StaffUser(name=name, email=email, password_hash=hash_password(password),
                      role="admin", must_change_password=False))
-    for name, email, password, organization in PARTNERS:
+    for name, email, password, phone, job_title in PARTNERS:
         db.add(StaffUser(name=name, email=email, password_hash=hash_password(password), role="partner",
-                         organization_id=organizations[organization].id, must_change_password=False))
-
-    dassc, haven = organizations["EECMY-DASSC"].id, organizations["Hawassa Safe Haven"].id
+                         organization_id=organization.id, must_change_password=False, phone=phone,
+                         job_title=job_title, languages="Amharic, Sidama", profile_completed=True))
     db.add_all([
-        Contact(organization_id=dassc, label="DEMO - DASSC emergency phone", phone="+251900000001",
-                is_emergency_sms=True),
-        Contact(organization_id=dassc, label="DEMO - DASSC caseworker on Telegram",
+        Contact(organization_id=organization.id, label="DEMO - DASSC emergency phone",
+                phone="+251900000001", is_emergency_sms=True),
+        Contact(organization_id=organization.id, label="DEMO - DASSC office", phone="+251900000002"),
+        Contact(organization_id=organization.id, label="DEMO - DASSC caseworker on Telegram",
                 telegram="demo_dassc_caseworker"),
-        Contact(organization_id=haven, label="DEMO - Safe Haven office", phone="+251900000002"),
     ])
     for file, model in (("faqs.json", Faq), ("knowledge_base.json", KnowledgeBaseEntry)):
         db.add_all(model(**row) for row in json.loads((DATA / file).read_text("utf-8")))

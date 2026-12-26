@@ -10,16 +10,25 @@ from ..deps import Db, limiter
 from ..models import Contact, Faq, Organization, Report
 from ..realtime import hub
 from ..schemas import (
-    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, PublicContact, PublicFaq, ReportIn,
+    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, PublicContact, PublicFaq,
+    PublicSettings, ReportIn,
 )
 from ..security import dummy_hash, encrypt, hash_pin, utcnow, verify_pin
 from ..services import cases
+from ..services import settings as system_settings
 from .partner import emergency_out
 
 router = APIRouter(prefix="/reports", tags=["survivor"])
 
 MAX_FAILED_LOOKUPS = 5
 LOOKUP_LOCK = timedelta(minutes=15)
+
+
+@router.get("/app-settings")
+@limiter.limit("60/minute")
+async def app_settings(request: Request, db: Db) -> PublicSettings:
+    """Also read by the dashboard's sign-in page, so nothing private belongs here."""
+    return PublicSettings.model_validate(await system_settings.load(db))
 
 
 @router.get("/contacts")

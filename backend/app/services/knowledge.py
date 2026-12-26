@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Contact, Faq, KnowledgeBaseEntry, Organization
 
 # Always sent when there is room, whatever she asks about.
-PRIORITY = {"hotline": 0, "safety": 1, "law": 2, "service": 3, "reference_case": 4}
+PRIORITY = {"hotline": 0, "safety": 1, "app_help": 2, "law": 3, "service": 4, "reference_case": 5}
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ def _words(text: str) -> set[str]:
 
 
 class CuratedRetriever:
-    def __init__(self, max_chars: int = 14000):
+    def __init__(self, max_chars: int = 24000):
         self.max_chars = max_chars
 
     async def retrieve(self, db: AsyncSession, query: str, language: str) -> list[Passage]:
@@ -60,16 +60,19 @@ class CuratedRetriever:
 
         def rank(row: KnowledgeBaseEntry) -> tuple:
             overlap = len(wanted & _words(f"{row.title} {row.content}"))
-            return (PRIORITY.get(row.category, 9) > 1, -overlap, row.language != preferred,
+            return (PRIORITY.get(row.category, 9) > 1, -overlap,
                     PRIORITY.get(row.category, 9), row.title)
 
+        ranked = sorted(rows, key=rank)
         passages = [
             Passage("hotline", f"{c.label} ({org})",
                     ", ".join(filter(None, [c.phone, c.telegram and f"Telegram {c.telegram}"])))
             for c, org in contacts
         ]
-        passages += [Passage(r.category, r.title, r.content) for r in sorted(rows, key=rank)]
+        # Her language first, then the FAQs, then the other language while there is room.
+        passages += [Passage(r.category, r.title, r.content) for r in ranked if r.language == preferred]
         passages += [Passage("faq", f.question, f.answer) for f in faqs]
+        passages += [Passage(r.category, r.title, r.content) for r in ranked if r.language != preferred]
 
         chosen, used = [], 0
         for passage in passages:

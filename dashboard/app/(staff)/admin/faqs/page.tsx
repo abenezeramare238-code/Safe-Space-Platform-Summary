@@ -8,7 +8,7 @@ export default function Faqs() {
   return (
     <ResourcePage<Faq>
       path="/admin/faqs" title="Questions" noun="Question" empty="No questions yet."
-      description="Shown in the app's advisor with your exact answer, without the AI. The AI also reads them."
+      description="Shown on the app’s Help page and in the advisor, with your exact answer."
       fields={[
         LANGUAGE_FIELD,
         { name: "question", label: "Question", kind: "text", maxLength: 500 },
@@ -18,7 +18,7 @@ export default function Faqs() {
       blank={{ language: "am", question: "", answer: "", is_active: true }}
       nameOf={(f) => f.question}
       columns={[
-        { label: "Question", className: "whitespace-normal min-w-72", cell: (f) => <><p className="font-medium">{f.question}</p><p className="mt-1 line-clamp-2 text-muted-foreground">{f.answer}</p></> },
+        { label: "Question", className: "whitespace-normal lg:min-w-72", cell: (f) => <><p className="font-medium">{f.question}</p><p className="mt-1 line-clamp-2 text-muted-foreground">{f.answer}</p></> },
         { label: "Language", cell: (f) => LANGUAGE_NAMES[f.language] },
         { label: "Use", cell: (f) => <Badge variant="secondary">{f.is_active ? "Shown" : "Hidden"}</Badge> },
       ]}

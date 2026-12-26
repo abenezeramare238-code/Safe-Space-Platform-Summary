@@ -1,14 +1,16 @@
 import { Redirect, Stack } from 'expo-router';
-import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { useTone } from '@/components/calculator-face';
 import { useApp } from '@/lib/app-state';
+import { usePrivateScreen } from '@/lib/private-screen';
 
 /** Guards every private screen. A link or the Back button cannot open them without the PIN. */
 export default function InnerLayout() {
   const { unlocked } = useApp();
   // Also makes the preview in Android's recent-apps list blank.
-  usePreventScreenCapture();
+  usePrivateScreen();
+  const tone = useTone();
   // iOS takes its app-switcher picture while the app is "inactive".
   const [covered, setCovered] = useState(false);
   useEffect(() => {
@@ -21,7 +23,7 @@ export default function InnerLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, animation: 'none' }} />
-      {covered && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F2F2F2' }]} />}
+      {covered && <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.page }]} />}
     </View>
   );
 }

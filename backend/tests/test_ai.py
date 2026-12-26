@@ -9,13 +9,18 @@ from app.main import app
 from app.models import KnowledgeBaseEntry
 from app.db import SessionLocal
 from app.services.addis import AddisClient, split_text
+from app.services.advisor import EXPLAIN_FALLBACK, NOT_FOUND, OFF_TOPIC
 
 
 class FakeAddis:
     def __init__(self):
         self.calls: list[tuple[str, str, dict]] = []
-        self.reply = "ይህ ጥቃት ሊሆን ይችላል። [[REPORT]]"
+        self.reply = "ይህ ጥቃት ሊሆን ይችላል። [[SOURCES 1]] [[REPORT]]"
         self.fail: dict[str, int] = {}
+        self.busy = 0
+        self.slow = 0
+        self.heard = " ሰላም "
+        self.clip = {"audio_url": "https://files.test/a.mp3"}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -26,6 +31,9 @@ class FakeAddis:
         is_json = request.headers.get("content-type") == "application/json"
         body = json.loads(request.content) if is_json else {"raw": request.content, "q": dict(request.url.params)}
         self.calls.append((request.method, path, body))
+        if self.busy:
+            self.busy -= 1
+            return httpx.Response(429, headers={"retry-after": "0"}, json={"error": {"code": "BUSY"}})
         if path in self.fail:
             if self.fail[path] == 0:
                 raise httpx.ReadTimeout("slow")
@@ -36,15 +44,28 @@ class FakeAddis:
             return httpx.Response(200, json={"status": "success", "data": {
                 "translation": f"<{body['target_language']}>{body['text']}"}})
         if path.endswith("transcribe"):
-            return httpx.Response(200, json={"status": "success", "data": {"text": " ሰላም "}})
+            # As strict as the official SDK's contract.
+            if not {"backend", "chunk", "request_id", "stream"} <= set(body["q"]):
+                return httpx.Response(422, json={"status": "error", "error": {"code": "INVALID_REQUEST"}})
+            if self.slow:
+                return httpx.Response(202, json={"data": {"status": "processing", "request_id": body["q"]["request_id"]}})
+            return httpx.Response(200, json={"status": "success", "data": {"text": self.heard, "usage": {"settled": True}}})
+        if "/scribe/requests/" in path:
+            self.slow -= 1
+            if self.slow > 0:
+                return httpx.Response(409, json={"error": {"code": "IN_PROGRESS"}})
+            return httpx.Response(200, json={"data": {"text": self.heard, "usage": {"settled": True}}})
         if path.endswith("generations"):
-            return httpx.Response(200, json={"status": "success", "data": {
-                "clip_id": "c1", "audio_url": "https://files.test/a.mp3"}})
+            return httpx.Response(200, json={"status": "success", "data": {"id": "c1", **self.clip}})
         return httpx.Response(204)
 
 
 @pytest.fixture
-async def addis():
+async def addis(world, monkeypatch):
+    monkeypatch.setattr("app.services.addis.POLL_SECONDS", 0)
+    async with SessionLocal() as db:
+        db.add(KnowledgeBaseEntry(language="am", category="safety", title="Safety", content="Go to people. 72 hours."))
+        await db.commit()
     fake = FakeAddis()
     app.state.addis = AddisClient(transport=httpx.MockTransport(fake))
     yield fake
@@ -92,7 +113,7 @@ async def test_danger_brings_up_emergency_help_even_if_the_ai_is_down(world, ano
 
 
 async def test_report_draft(world, anon, addis):
-    addis.reply = "ማጠቃለያ"
+    addis.reply = "ማጠቃለያ [[SOURCES 1]]"
     data = (await anon.post("/ai/report-draft", json={
         "language": "am", "history": [{"role": "user", "content": "መታኝ"}]})).json()
     assert data == {"explanation": "ማጠቃለያ", "summary": "ማጠቃለያ", "reply_language": "am"}
@@ -104,7 +125,10 @@ async def test_transcription_keeps_nothing(world, anon, addis, tmp_path, monkeyp
     response = await anon.post("/ai/transcribe", params={"language": "sid"}, content=audio,
                                headers={"Content-Type": "audio/m4a"})
     assert response.json() == {"text": "ሰላም"}
-    assert addis.calls[0][2]["q"] == {"backend": "turbo", "language": "sid"}
+    query = addis.calls[0][2]["q"]
+    assert query.pop("request_id")
+    assert query == {"backend": "turbo", "chunk": "1120ms", "language": "sid", "stream": "false"}
+    assert b"audio/mp4" in addis.calls[0][2]["raw"], "the type name that Addis AI lists for m4a"
     assert b'name="audio"' in addis.calls[0][2]["raw"]
     assert list(tmp_path.iterdir()) == []
 
@@ -130,6 +154,120 @@ async def test_without_a_key_the_ai_is_calmly_unavailable(world, anon, addis):
     app.state.addis._key = ""
     response = await anon.post("/ai/chat", json={"message": "hi", "language": "am"})
     assert response.status_code == 503 and response.json()["detail"]["reason"] == "not_configured"
+
+
+async def _ask(anon, message="ጥያቄ", language="am"):
+    response = await anon.post("/ai/chat", json={"message": message, "language": language})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_grounded_answer_names_its_source(world, anon, addis):
+    addis.reply = "በ72 ሰዓታት ውስጥ ሂጂ። [[SOURCES 1]]"
+    data = await _ask(anon)
+    assert data["reply"] == "በ72 ሰዓታት ውስጥ ሂጂ።"
+    assert data["sources"] == ["Safety"] and data["from_knowledge_base"]
+
+
+@pytest.mark.parametrize("reply", [
+    "ፓሪስ የፈረንሳይ ዋና ከተማ ናት።",                      # no source named
+    "ወደ ሰዎች ሂጂ። [[SOURCES 9]]",                    # a passage that does not exist
+    "በ48 ሰዓታት ውስጥ ሂጂ። [[SOURCES 1]]",              # a number that the passage does not hold
+    "በ 0911223344 ደውይ። [[SOURCES 1]]",             # an invented phone number
+    "በአንቀጽ 999 መሠረት ወንጀል ነው። [[LISTEN]]",           # law hidden in a comforting reply
+    "ሕጉ በአንቀጽ ያዛል። [[LISTEN]]",
+    "ምንም [[NOT_FOUND]]", "[[SOURCES 1]]",
+])
+async def test_anything_outside_the_knowledge_base_is_replaced(world, anon, addis, reply):
+    addis.reply = reply
+    data = await _ask(anon)
+    assert data["reply"] == NOT_FOUND["am"] == data["model_reply_text"]
+    assert data["sources"] == [] and not data["from_knowledge_base"]
+
+
+async def test_off_topic_questions_are_declined_in_her_language(world, anon, addis):
+    addis.reply = "ዶሮ ወጥ እንዲህ ይሠራል... [[OFF_TOPIC]] [[REPORT]]"
+    assert (await _ask(anon))["reply"] == OFF_TOPIC["am"]
+    english = await _ask(anon, "How do I cook doro wat?", "en")
+    assert english["reply"] == OFF_TOPIC["en"] and not english["offer_report"]
+    assert (await _ask(anon, "hi", "sid"))["reply"] == "<sid>" + OFF_TOPIC["am"]
+
+
+async def test_comfort_needs_no_source_and_her_own_numbers_are_allowed(world, anon, addis):
+    addis.reply = "ለ3 ዓመት ይህን መሸከም ከባድ ነው። [[LISTEN]]"
+    assert (await _ask(anon, "ለ3 ዓመት መታኝ"))["reply"].startswith("ለ3 ዓመት")
+    assert (await _ask(anon, "መታኝ"))["reply"] == NOT_FOUND["am"]
+
+
+async def test_danger_still_shows_when_the_answer_is_replaced(world, anon, addis):
+    addis.reply = "ያልተረጋገጠ። [[DANGER]]"
+    data = await _ask(anon)
+    assert data["reply"] == NOT_FOUND["am"] and data["show_emergency"]
+
+
+async def test_report_explanation_must_rest_on_the_knowledge_base(world, anon, addis):
+    addis.reply = "አንቀጽ 999 ነው።"
+    data = (await anon.post("/ai/report-draft", json={
+        "language": "en", "history": [{"role": "user", "content": "he hit me"}]})).json()
+    assert data["explanation"] == EXPLAIN_FALLBACK["en"]
+
+
+async def test_admin_can_turn_the_advisor_or_voice_off(world, anon, addis, login):
+    admin = await login(world.admin)
+    settings = (await admin.get("/admin/settings")).json()
+    await admin.put("/admin/settings", json=settings | {"voice_enabled": False})
+    assert (await anon.post("/ai/speech", json={"text": "ሰላም", "language": "am"})).status_code == 503
+    assert (await anon.post("/ai/transcribe", params={"language": "am"}, content=b"x",
+                            headers={"Content-Type": "audio/m4a"})).status_code == 503
+    assert (await _ask(anon))["reply"]
+    await admin.put("/admin/settings", json=settings | {"advisor_enabled": False})
+    refused = await anon.post("/ai/chat", json={"message": "ይገድለኛል", "language": "am"})
+    assert refused.status_code == 503 and refused.json()["detail"]["show_emergency"]
+    assert addis.calls and (await anon.get("/reports/app-settings")).json()["advisor_enabled"] is False
+
+
+async def _hear(anon):
+    return await anon.post("/ai/transcribe", params={"language": "am"}, content=b"x",
+                           headers={"Content-Type": "audio/m4a"})
+
+
+async def test_slow_transcription_is_waited_for(world, anon, addis):
+    addis.slow = 3
+    assert (await _hear(anon)).json() == {"text": "ሰላም"}
+    asked = {c[1].split("/")[-1] for c in addis.calls if "/requests/" in c[1]}
+    assert asked == {addis.calls[0][2]["q"]["request_id"]}
+
+
+async def test_silence_is_not_an_outage(world, anon, addis):
+    addis.heard = " "
+    response = await _hear(anon)
+    assert (response.status_code, response.json()["detail"]) == (422, "nothing_heard")
+
+
+async def test_busy_is_tried_again_with_the_same_id(world, anon, addis):
+    addis.busy = 2
+    assert (await anon.post("/ai/speech", json={"text": "ሰላም", "language": "am"})).status_code == 200
+    ids = [c[2]["client_request_id"] for c in addis.calls if c[1].endswith("generations")]
+    assert len(ids) == 3 and len(set(ids)) == 1
+
+
+@pytest.mark.parametrize("clip", [
+    {"playback": {"url": "https://files.test/a.mp3"}}, {"audio_url": "data:audio/mpeg;base64,SUQzLWF1ZGlv"},
+    {"audio_data": "data:audio/mpeg;base64,SUQzLWF1ZGlv", "audio_url": "https://files.test/a.mp3"}])
+async def test_every_place_the_audio_can_be(world, anon, addis, clip):
+    addis.clip = clip
+    assert (await anon.post("/ai/speech", json={"text": "ሰላም", "language": "am"})).content == b"ID3-audio"
+
+
+async def test_admin_check_names_the_reason(world, anon, addis, login):
+    admin = await login(world.admin)
+    assert all(r["ok"] for r in (await admin.post("/admin/settings/test-ai")).json())
+    addis.fail["/api/v1/voice/generations"] = 402
+    results = {r["name"]: r for r in (await admin.post("/admin/settings/test-ai")).json()}
+    assert results["chat"]["ok"] and results["read_aloud"]["code"] == "http_402"
+    assert results["speech_to_text"]["code"] == "needs_read_aloud"
+    partner = await login(world.a1)
+    assert (await partner.post("/admin/settings/test-ai")).status_code == 403
 
 
 def test_split_text_loses_nothing():

@@ -55,7 +55,8 @@ async def world():
 
         def staff(email, role="partner", org=None):
             return StaffUser(name=email.split("@")[0], email=email, password_hash=_HASH, role=role,
-                             organization_id=org.id if org else None, must_change_password=False)
+                             organization_id=org.id if org else None, must_change_password=False,
+                             profile_completed=True)
 
         users = SimpleNamespace(
             admin=staff("admin@example.com", "admin"), a1=staff("a1@example.com", org=a),

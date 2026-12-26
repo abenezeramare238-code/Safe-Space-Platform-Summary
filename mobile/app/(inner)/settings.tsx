@@ -1,15 +1,21 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
+import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
-import { Body, Bullets, Button, Card, Note, Problem, Screen, Title } from '@/components/ui';
+import { Body, Bullets, Button, Card, Choices, Note, Problem, Screen, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
 import * as store from '@/lib/store';
 import { LANGUAGES } from '@/lib/strings';
+import { useTheme } from '@/lib/theme';
 
-type View = 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes';
+type View = 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes' | 'look';
 
 export default function Settings() {
-  const { t, language, setLanguage, changePin, forgetCases, cases } = useApp();
+  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook } = useApp();
+  const { appearance, setAppearance } = useTheme();
+  const [draft, setDraft] = useState(look);
   const [view, setView] = useState<View>('list');
   const [next, setNext] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,6 +42,12 @@ export default function Settings() {
     setDone(t.cleared);
   }
 
+  async function onLook() {
+    go('list');
+    setDone(t.lookSaved);
+    await setLook(draft).catch(() => undefined);
+  }
+
   let cover;
   if (view === 'current' || view === 'new' || view === 'again') {
     cover = (
@@ -46,11 +58,21 @@ export default function Settings() {
         <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
       </>
     );
+  } else if (view === 'look') {
+    cover = (
+      <>
+        <Title>{t.lookTitle}</Title>
+        <LookPicker value={draft} onChange={setDraft} />
+        {canChangeIcon && <Note>{t.lookClose}</Note>}
+        <Button label={t.lookSave} onPress={onLook} />
+        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
+      </>
+    );
   } else if (view !== 'list') {
     cover = (
       <>
         <Title>{view === 'chat' ? t.clearChatAsk : t.clearCodesAsk}</Title>
-        <Button kind="danger" icon="delete" label={t.delete} onPress={onErase} />
+        <Button icon="delete" label={t.delete} onPress={onErase} />
         <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
       </>
     );
@@ -59,15 +81,19 @@ export default function Settings() {
   return (
     <Screen title={t.settings} cover={cover}>
       {done && <Card tone="soft"><Body style={{ fontWeight: '700' }}>{done}</Body></Card>}
+      <Button kind="soft" icon="help-circle-outline" label={t.tourTitle} onPress={() => router.push('/tutorial')} />
       <Card>
         <Body style={{ fontWeight: '700' }}>{t.language}</Body>
-        {LANGUAGES.map(([code, name]) => (
-          <Button key={code} kind={code === language ? 'main' : 'soft'} icon={code === language ? 'check' : undefined} label={name} onPress={() => setLanguage(code)} />
-        ))}
+        <Choices options={LANGUAGES} value={language} onChange={(next) => { setDone(null); setLanguage(next); }} />
+      </Card>
+      <Card>
+        <Body style={{ fontWeight: '700' }}>{t.appearTitle}</Body>
+        <Choices value={appearance} onChange={setAppearance} options={[['system', t.lookSystem, 'cellphone'], ['light', t.lookLight, 'weather-sunny'], ['dark', t.lookDark, 'weather-night']]} />
       </Card>
       <Card>
         <Button icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
         {cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
+        <Button icon="palette-outline" label={t.lookSetting} onPress={() => { setDraft(look); go('look'); }} />
         <Button kind="soft" icon="chat-remove-outline" label={t.clearChat} onPress={() => go('chat')} />
         {cases.length > 0 && <Button kind="soft" icon="folder-remove-outline" label={t.clearCodes} onPress={() => go('codes')} />}
       </Card>

@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 
 export type Language = 'am' | 'sid' | 'en';
 export type Status = 'New' | 'Accepted' | 'In progress' | 'Referred' | 'Closed';
@@ -11,7 +12,11 @@ export interface Faq { id: string; language: Language; question: string; answer:
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface ChatReply {
   reply: string; reply_language: Language; model_user_text: string; model_reply_text: string;
-  show_emergency: boolean; offer_report: boolean;
+  show_emergency: boolean; offer_report: boolean; sources: string[];
+}
+export interface AppSettings {
+  platform_name: string; tutorial_url: string | null; police_phone: string | null;
+  advisor_enabled: boolean; voice_enabled: boolean;
 }
 export interface Draft { explanation: string; summary: string; reply_language: Language }
 export interface CaseStatus { case_code: string; status: Status; created_at: string; updated_at: string }
@@ -60,8 +65,21 @@ async function request(path: string, body?: unknown, timeout = 20_000): Promise<
 const json = async <T>(path: string, body?: unknown, timeout?: number) =>
   (await request(path, body, timeout)).json() as Promise<T>;
 
+async function transcribeInBrowser(address: string, uri: string): Promise<string> {
+  try {
+    const recording = await (await fetch(uri)).blob();
+    const type = recording.type.split(';')[0] || 'audio/webm';
+    const response = await fetch(address, { method: 'POST', headers: { 'Content-Type': type }, body: recording });
+    if (!response.ok) throw new ApiError(response.status);
+    return ((await response.json()) as { text: string }).text;
+  } catch (error) {
+    throw error instanceof ApiError ? error : new ApiError(0);
+  }
+}
+
 export const api = {
   contacts: () => json<Contact[]>('/reports/contacts'),
+  settings: () => json<AppSettings>('/reports/app-settings'),
   faqs: (language: Language) => json<Faq[]>(`/reports/faqs?language=${language === 'sid' ? 'am' : language}`),
   report: (body: ReportBody) => json<{ case_code: string }>('/reports', body, 30_000),
   emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
@@ -70,15 +88,17 @@ export const api = {
     json<ChatReply>('/ai/chat', { message, language, history }, 90_000),
   draft: (language: Language, history: Turn[]) => json<Draft>('/ai/report-draft', { language, history }, 120_000),
   speech: async (text: string, language: Language) =>
-    new Uint8Array(await (await request('/ai/speech', { text, language }, 90_000)).arrayBuffer()),
+    new Uint8Array(await (await request('/ai/speech', { text, language }, 180_000)).arrayBuffer()),
 
   async transcribe(uri: string, language: Language): Promise<string> {
-    const task = FileSystem.createUploadTask(`${baseUrl()}/ai/transcribe?language=${language}`, uri, {
+    const address = `${baseUrl()}/ai/transcribe?language=${language}`;
+    if (Platform.OS === 'web') return transcribeInBrowser(address, uri);
+    const task = FileSystem.createUploadTask(address, uri, {
       httpMethod: 'POST',
       uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
       headers: { 'Content-Type': 'audio/m4a' },
     });
-    const timer = setTimeout(() => void task.cancelAsync(), 90_000);
+    const timer = setTimeout(() => void task.cancelAsync(), 180_000);
     try {
       const result = await task.uploadAsync();
       if (!result || result.status !== 200) throw new ApiError(result?.status ?? 0);

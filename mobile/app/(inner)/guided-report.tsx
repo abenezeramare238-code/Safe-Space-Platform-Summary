@@ -7,10 +7,12 @@ import { api, ApiError, type Draft } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
 import { toHistory, type Message } from '@/lib/chat';
 import * as store from '@/lib/store';
+import { useTheme } from '@/lib/theme';
 
 /** From the chat: explain, ask, summary to approve, who will see it, details, case code. */
 export default function GuidedReport() {
   const { t, language, contacts } = useApp();
+  const { color } = useTheme();
   const emergency = useEmergency();
   const [step, setStep] = useState<'explain' | 'summary' | 'details'>('explain');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -36,12 +38,12 @@ export default function GuidedReport() {
   const retry = () => { setFailed(null); setAttempt((n) => n + 1); };
 
   return (
-    <Screen title={t.reportTitle} cover={emergency.cover}>
+    <Screen title={t.reportTitle} cover={emergency.cover} nav={false}>
       {!draft && !failed && <Working label={t.makingDraft} />}
       {failed === 'offline' && <OfflineCard onSms={emergency.smsOnly} onRetry={retry} />}
       {failed === 'other' && (
         <Card tone="soft">
-          <Body>{t.aiFailed}</Body>
+          <Body style={{ color: color.onFoam }}>{t.aiFailed}</Body>
           <Button icon="refresh" label={t.tryAgain} onPress={retry} />
           <Button kind="soft" label={t.writeReport} onPress={() => router.replace('/contact')} />
           <CallButtons contacts={contacts} />

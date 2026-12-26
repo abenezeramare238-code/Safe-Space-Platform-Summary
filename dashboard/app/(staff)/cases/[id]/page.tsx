@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmergencyBadge, StatusBadge } from "@/components/case-bits";
+import { EmergencyBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { Field, FormError } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -148,6 +148,7 @@ export default function CasePage() {
         <h1 className="font-mono text-2xl font-semibold">{item.case_code}</h1>
         <StatusBadge status={item.status} />
         {item.is_emergency && <EmergencyBadge />}
+        {item.waiting_too_long && <WaitingBadge />}
         <p className="basis-full text-sm text-muted-foreground">
           Received {formatTime(item.created_at)}. {item.assigned_name
             ? `Assigned to ${item.assigned_to === me?.id ? "you" : item.assigned_name}.` : "Nobody has this case yet."}
@@ -156,7 +157,7 @@ export default function CasePage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="grid content-start gap-6">
           {!item.is_emergency && (
-            <div className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <div className="flex gap-3 rounded-2xl border border-primary bg-accent p-4 text-sm text-accent-foreground">
               <ShieldWarningIcon weight="fill" className="size-5 shrink-0" />
               <div>
                 <p className="font-semibold">Contact her safely</p>
@@ -230,7 +231,7 @@ export default function CasePage() {
             <CardContent>
               <ol className="grid gap-4 text-sm">
                 {[...item.history].reverse().map((h) => (
-                  <li key={h.id} className="border-l-2 pl-3">
+                  <li key={h.id} className="border-l-[3px] border-border pl-3">
                     <p className="font-medium">{describe(h)}</p>
                     {h.reason && <p className="mt-0.5 break-words whitespace-pre-wrap">{h.reason}</p>}
                     <p className="mt-0.5 text-xs text-muted-foreground">{formatTime(h.created_at)}{h.actor_name && `, ${h.actor_name}`}</p>

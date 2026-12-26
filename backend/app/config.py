@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     seed_demo_data: bool = False
 
+    # Optional. Without a server, the admin copies the invitation link and sends it.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+
     addis_api_key: str = ""
     addis_base_url: str = "https://api.addisassistant.com"
     addis_timeout_seconds: float = 60.0
@@ -53,6 +60,15 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.dashboard_origins.split(",") if o.strip()]
+
+    @property
+    def email_ready(self) -> bool:
+        return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """The browser preview of the app (`npm run web`) runs on port 8081 during development."""
+        return self.origins if self.is_production else [*self.origins, "http://localhost:8081"]
 
     @property
     def is_production(self) -> bool:
