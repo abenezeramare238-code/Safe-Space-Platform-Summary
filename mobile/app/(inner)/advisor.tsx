@@ -2,19 +2,20 @@ import { Audio } from 'expo-av';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
-import { Body, Button, Card, Choices, Icon, Note, Screen, Working } from '@/components/ui';
+import { Recorder } from '@/components/recorder';
+import { Body, Button, Card, Choices, Icon, Note, Screen, Title, Working } from '@/components/ui';
 import { api, ApiError, type Faq, type Language } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
-import { discard, finishRecording, MAX_RECORDING_MS, play, startRecording, stopAll } from '@/lib/audio';
+import { discard, finishRecording, MAX_RECORDING_SECONDS, pauseRecording, play, resumeRecording, startRecording, stopAll } from '@/lib/audio';
 import { MAX_SAVED, toHistory, type Message } from '@/lib/chat';
 import { detectText } from '@/lib/language';
 import * as store from '@/lib/store';
 import { LANGUAGES } from '@/lib/strings';
 import { ease, lift, radius, themed, useTheme, type Touch } from '@/lib/theme';
 
-type Voice = 'idle' | 'recording' | 'transcribing';
+type Voice = 'idle' | 'recording' | 'paused' | 'transcribing';
 
 export default function Advisor() {
   const { t, language, contacts, faqs, settings, withoutLocking } = useApp();
@@ -29,6 +30,7 @@ export default function Advisor() {
   const [thinking, setThinking] = useState(false);
   const [failure, setFailure] = useState<{ offline: boolean; danger: boolean } | null>(null);
   const [voice, setVoice] = useState<Voice>('idle');
+  const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState<{ id: string; loading: boolean } | null>(null);
   const [declined, setDeclined] = useState<string | null>(null);
@@ -96,21 +98,29 @@ export default function Advisor() {
     }
   }, [language, t]);
 
+  // Counts only the time the microphone is on. A pause does not use it up.
   useEffect(() => {
     if (voice !== 'recording') return;
-    const timer = setTimeout(stopRecording, MAX_RECORDING_MS);
+    if (seconds >= MAX_RECORDING_SECONDS) { void stopRecording(); return; }
+    const timer = setTimeout(() => setSeconds(seconds + 1), 1000);
     return () => clearTimeout(timer);
-  }, [voice, stopRecording]);
+  }, [voice, seconds, stopRecording]);
+
+  async function onPause() {
+    try {
+      if (voice === 'paused') { await resumeRecording(); setVoice('recording'); }
+      else { await pauseRecording(); setVoice('paused'); }
+    } catch { void stopRecording(); } // some old phones cannot pause: keep what she has said
+  }
 
   async function onMic() {
-    if (voice === 'recording') return stopRecording();
     if (voice !== 'idle') return;
     setNote(null); setSpeaking(null);
     try {
       const { granted } = await withoutLocking(() => Audio.requestPermissionsAsync());
       if (!granted) return setNote(t.micDenied);
       await startRecording();
-      if (here.current) setVoice('recording');
+      if (here.current) { setSeconds(0); setVoice('recording'); }
     } catch { setNote(t.voiceFailed); }
   }
 
@@ -130,6 +140,7 @@ export default function Advisor() {
 
   const composer = (
     <View style={styles.composer}>
+      {voice === 'transcribing' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 4 }}><ActivityIndicator color={color.brand} /><Note>{t.transcribing}</Note></View>}
       {note && <Note style={{ color: color.text }}>{note}</Note>}
       {spoken && heard && Object.keys(heard).length > 1 && voice === 'idle' && (
         <>
@@ -137,8 +148,8 @@ export default function Advisor() {
           <Choices value={spoken} options={LANGUAGES.filter(([code]) => heard[code])} onChange={(code) => { setSpoken(code); setText(heard[code] ?? ''); }} />
         </>
       )}
-      {voice === 'recording' ? (
-        <Button icon="stop" label={t.recording} onPress={onMic} />
+      {voice === 'recording' || voice === 'paused' ? (
+        <Recorder paused={voice === 'paused'} seconds={seconds} onPause={onPause} onSend={stopRecording} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           {settings.voice_enabled && (
@@ -159,9 +170,11 @@ export default function Advisor() {
   );
 
   return (
-    <Screen title={t.advisor} scroll={false} cover={emergency.cover} footer={composer}>
+    <Screen scroll={false} cover={emergency.cover} footer={composer}>
       <ScrollView ref={list} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => { if (messages?.length) list.current?.scrollToEnd({ animated: false }); }}>
+        {/* Inside the list, so it scrolls away with the chat */}
+        <Title>{t.advisor}</Title>
         <Card tone="soft"><Body style={{ color: color.onFoam }}>{t.chatHello}</Body><Note style={{ color: color.onFoam }}>{t.chatNoNames}</Note></Card>
         {messages?.length === 0 && faqs.length > 0 && (
           <View style={{ gap: 8 }}>

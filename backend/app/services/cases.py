@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import CaseHistory, Organization, Report, StaffUser
-from ..security import encrypt, new_case_code, utcnow
+from ..security import decrypt, encrypt, new_case_code, utcnow
 
 
 class NoDefaultOrganization(Exception):
@@ -94,6 +94,24 @@ async def create_emergency(db: AsyncSession, report: Report) -> tuple[Report, bo
     log_event(db, report, "emergency", to_status="New")
     await db.commit()
     return report, True
+
+
+EDITABLE = {"details": "What happened", "name": "Name", "address": "Address", "phone": "Phone",
+            "contact_note": "Safe contact"}
+
+
+async def edit_own_report(db: AsyncSession, report: Report, new: dict[str, str | None]) -> bool:
+    """Changes the report and keeps the earlier words in the history. False if nothing changed."""
+    before = []
+    for field, label in EDITABLE.items():
+        old, value = decrypt(getattr(report, f"{field}_enc")), new[field] or None
+        if (old or None) != value:
+            before.append(f"{label}: {old or '(empty)'}")
+            setattr(report, f"{field}_enc", encrypt(value))
+    if before:
+        log_event(db, report, "edited", reason="Before the change\n" + "\n".join(before))
+    await db.commit()
+    return bool(before)
 
 
 async def acknowledge(db: AsyncSession, report_id: uuid.UUID, actor: StaffUser) -> Report | None:

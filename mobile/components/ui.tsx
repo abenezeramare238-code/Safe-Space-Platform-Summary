@@ -1,14 +1,17 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText,
+  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText,
   TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavBar } from '@/components/nav-bar';
+import { Popup } from '@/components/popup';
 import { useApp } from '@/lib/app-state';
+import { goBack } from '@/lib/go-back';
+import { LANGUAGES } from '@/lib/strings';
 import { ease, lift, radius, themed, useLayout, useTheme, type Touch } from '@/lib/theme';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -131,30 +134,49 @@ export function Backdrop({ children }: { children: ReactNode }) {
   return <LinearGradient colors={color.sky} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={{ flex: 1 }}>{children}</LinearGradient>;
 }
 
-/** The large Exit button that every inner screen has. It never scrolls away. */
-function TopBar({ back }: { back: boolean }) {
-  const { lock, t } = useApp();
+const SHORT = { am: 'አማ', sid: 'Sid', en: 'EN' };
+
+/** Back on the left. Exit, language and light or dark on the right, in the same place on every inner page. It never scrolls away. */
+function TopBar({ back, onBack, onLanguage }: { back: boolean; onBack: () => void; onLanguage: () => void }) {
+  const { lock, t, language, settings } = useApp();
   const styles = useStyles();
   const { color, isDark, setAppearance } = useTheme();
-  const { rail } = useLayout();
-  const height = rail ? 46 : 58;
-  const side = (touch: Touch) => [styles.side, ease, { minHeight: height, borderColor: touch.focused ? color.brand : color.control }, lift(color, touch)];
+  const { small } = useLayout(); // no room for the name on the smallest phones
+  const side = (touch: Touch) => [styles.side, ease, { borderColor: touch.focused ? color.brand : color.control }, lift(color, touch)];
   return (
     <View style={styles.header}>
-      {back && (
-        <Pressable accessibilityRole="button" accessibilityLabel={t.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={side}>
-          <Icon name="arrow-left" size={28} color={color.text} />
+      {back ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t.back} onPress={onBack} style={side}>
+          <Icon name="arrow-left" size={26} color={color.text} />
         </Pressable>
-      )}
+      ) : <RNText numberOfLines={1} style={styles.brand}>{small ? '' : settings.platform_name}</RNText>}
+      {back && <View style={{ flex: 1 }} />}
       <Pressable accessibilityRole="button" accessibilityLabel={t.exit} onPress={lock} hitSlop={8}
-        style={(touch: Touch) => [styles.exit, ease, { minHeight: height, borderColor: touch.focused ? color.brand : color.exit }, lift(color, touch)]}>
-        <Icon name="exit-to-app" size={26} color={color.onExit} />
-        <RNText style={styles.exitText}>{t.exit}</RNText>
+        style={(touch: Touch) => [styles.exit, ease, { borderColor: touch.focused ? color.brand : color.exit }, lift(color, touch)]}>
+        <Icon name="exit-to-app" size={21} color={color.onExit} />
+        <RNText maxFontSizeMultiplier={1.3} style={styles.exitText}>{t.exit}</RNText>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.language} onPress={onLanguage}
+        style={(touch: Touch) => [side(touch), { width: 'auto', flexDirection: 'row', gap: 4, paddingHorizontal: 8 }]}>
+        <Icon name="translate" size={20} color={color.text} />
+        <RNText maxFontSizeMultiplier={1.2} style={styles.short}>{SHORT[language]}</RNText>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={t.switchLook} onPress={() => setAppearance(isDark ? 'light' : 'dark')} style={side}>
-        <Icon name={isDark ? 'weather-sunny' : 'weather-night'} size={25} color={color.text} />
+        <Icon name={isDark ? 'weather-sunny' : 'weather-night'} size={23} color={color.text} />
       </Pressable>
     </View>
+  );
+}
+
+function LanguagePopup({ onClose }: { onClose: () => void }) {
+  const { t, language, setLanguage } = useApp();
+  return (
+    <Popup title={t.language} onClose={onClose}>
+      {LANGUAGES.map(([code, name]) => (
+        <Button key={code} kind={code === language ? 'main' : 'soft'} icon={code === language ? 'check' : undefined} label={name}
+          onPress={() => { setLanguage(code); onClose(); }} />
+      ))}
+    </Popup>
   );
 }
 
@@ -186,21 +208,33 @@ export function SafeArea({ style, children }: { style?: ViewStyle; children: Rea
   );
 }
 
-export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true }: {
+export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true, popup, onBack }: {
   title?: string; back?: boolean; children: ReactNode; cover?: ReactNode; footer?: ReactNode; scroll?: boolean; nav?: boolean;
+  /** A <Popup> over the page */
+  popup?: ReactNode;
+  /** When something is open inside the page, Back closes that first */
+  onBack?: () => void;
 }) {
   const styles = useStyles();
   const { rail } = useLayout();
   const typing = useTyping();
+  const [choosing, setChoosing] = useState(false);
+  const leave = choosing ? () => setChoosing(false) : onBack ?? (back ? goBack : null);
+  const latest = useRef(leave);
+  latest.current = leave;
+  useFocusEffect(useCallback(() => { // Android's own Back button does the same
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { latest.current?.(); return latest.current !== null; });
+    return () => subscription.remove();
+  }, []));
   const page = useRef<ScrollView>(null);
   const menu = nav && !cover ? <NavBar rail={rail} /> : null;
   const heading = title ? <Title>{title}</Title> : null;
   return (
     <Backdrop>
       <SafeArea style={{ flexDirection: rail ? 'row' : 'column' }}>
-        {rail && menu}
+        {rail && !popup && !choosing && menu}
         <View style={{ flex: 1 }}>
-          <TopBar back={back} />
+          <TopBar back={back} onBack={() => leave?.()} onLanguage={() => setChoosing(!choosing)} />
           {/* Only while the keyboard is open. On Android it otherwise keeps the last keyboard position,
               and a page without the menu would grow and shrink forever. */}
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={!typing ? undefined : Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -212,8 +246,9 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
                 {footer}
               </Scroller.Provider>
             )}
+            {choosing ? <LanguagePopup onClose={() => setChoosing(false)} /> : popup}
           </KeyboardAvoidingView>
-          {!rail && !typing && menu}
+          {!rail && !typing && !popup && !choosing && menu}
         </View>
       </SafeArea>
     </Backdrop>
@@ -245,10 +280,12 @@ const useStyles = themed((color) => ({
   cardSos: { borderColor: color.sos, borderWidth: 2 },
   input: { minHeight: 56, borderRadius: 14, borderWidth: 2, backgroundColor: color.card, paddingHorizontal: 14, paddingVertical: 10, fontSize: 18, color: color.text },
   inputLong: { minHeight: 150, textAlignVertical: 'top' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, width: '100%', maxWidth: 960, alignSelf: 'center' },
-  side: { width: 58, borderRadius: 16, borderWidth: 2, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center' },
-  exit: { flex: 1, borderRadius: 16, borderWidth: 3, backgroundColor: color.exit, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  exitText: { color: color.onExit, fontSize: 21, lineHeight: 30, fontWeight: '800' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  brand: { flex: 1, fontSize: 18, fontWeight: '700', color: color.text },
+  side: { width: 48, minHeight: 48, borderRadius: 14, borderWidth: 2, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center' },
+  short: { fontSize: 15, fontWeight: '700', color: color.text },
+  exit: { minHeight: 48, borderRadius: 14, borderWidth: 2, backgroundColor: color.exit, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  exitText: { color: color.onExit, fontSize: 17, lineHeight: 25, fontWeight: '800' },
   content: { padding: 18, gap: 16, paddingBottom: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   fixed: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' },
   cover: { flexGrow: 1, justifyContent: 'center', padding: 22, gap: 16, width: '100%', maxWidth: 620, alignSelf: 'center' },

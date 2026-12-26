@@ -5,6 +5,7 @@ import { ReportForm } from '@/components/report-form';
 import { Body, Button, Card, Field, Note, Screen, Title, Working } from '@/components/ui';
 import { api, ApiError, type Draft } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
+import { goBack } from '@/lib/go-back';
 import { toHistory, type Message } from '@/lib/chat';
 import * as store from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -40,7 +41,8 @@ export default function GuidedReport() {
   const retry = () => { setFailed(null); setAttempt((n) => n + 1); };
 
   return (
-    <Screen title={t.reportTitle} cover={emergency.cover} nav={false}>
+    <Screen title={t.reportTitle} cover={emergency.cover} nav={false}
+      onBack={step === 'details' ? () => setStep('summary') : step === 'summary' ? () => setStep('explain') : undefined}>
       {!draft && !failed && <Working label={t.makingDraft} />}
       {failed === 'offline' && <OfflineCard onSms={emergency.smsOnly} onRetry={retry} />}
       {failed === 'other' && (
@@ -61,7 +63,7 @@ export default function GuidedReport() {
           </Card>
           <Body style={{ fontWeight: '700' }}>{t.askReport}</Body>
           <Button label={t.yes} onPress={() => setStep('summary')} />
-          <Button kind="soft" label={t.no} onPress={() => router.back()} />
+          <Button kind="soft" label={t.no} onPress={goBack} />
         </>
       )}
       {draft && step === 'summary' && (

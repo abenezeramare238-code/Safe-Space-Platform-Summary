@@ -16,7 +16,8 @@ const OFFLINE_START: Remote = {
   faqs: [], faqLanguage: null,
 };
 
-export interface SavedCase { code: string; at: string }
+/** `key` opens the report's text on the server. Emergency alerts and older reports have none. */
+export interface SavedCase { code: string; at: string; key?: string }
 
 interface AppValue {
   /** null until the phone's storage has been read */
@@ -45,7 +46,9 @@ interface AppValue {
   lock: () => void;
   /** Runs a system permission prompt, which Android counts as leaving the app. */
   withoutLocking: <T>(task: () => Promise<T>) => Promise<T>;
-  addCase: (code: string) => void;
+  addCase: (code: string, key?: string) => void;
+  /** Removes one code from this phone. The caseworkers keep the report. */
+  removeCase: (code: string) => void;
   forgetCases: () => Promise<void>;
   /** Fetches contacts, settings and questions. Does nothing when offline. */
   sync: () => Promise<void>;
@@ -166,9 +169,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return now;
   }, [language, look, ready, withoutLocking]);
 
-  const addCase = useCallback((code: string) => {
+  const addCase = useCallback((code: string, key?: string) => {
     setCases((old) => {
-      const next = [{ code, at: new Date().toISOString() }, ...old.filter((c) => c.code !== code)].slice(0, 20);
+      const next = [{ code, at: new Date().toISOString(), key }, ...old.filter((c) => c.code !== code)].slice(0, 20);
+      void store.write('cases', next);
+      return next;
+    });
+  }, []);
+
+  const removeCase = useCallback((code: string) => {
+    setCases((old) => {
+      const next = old.filter((c) => c.code !== code);
       void store.write('cases', next);
       return next;
     });
@@ -180,9 +191,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, language, t: stringsFor(language, remote.sidama), contacts, cases, settings: remote.settings,
     // Never show questions in a language she has just switched away from.
     faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
-    completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, forgetCases, sync,
+    completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, removeCase, forgetCases, sync,
   }), [ready, language, contacts, cases, remote, look, autoSms, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
-    withoutLocking, addCase, forgetCases, sync]);
+    withoutLocking, addCase, removeCase, forgetCases, sync]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

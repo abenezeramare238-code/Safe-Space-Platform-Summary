@@ -134,6 +134,8 @@ class Report(IdMixin, Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Random id from the phone, so a retry after a dropped reply is not a second case.
     client_ref: Mapped[uuid.UUID | None] = mapped_column(unique=True)
+    # SHA-256 of a random key that only her phone holds. It opens her own report for reading and editing.
+    owner_key_hash: Mapped[str | None] = mapped_column(String(64))
     failed_lookups: Mapped[int] = mapped_column(Integer, default=0)
     lookup_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
