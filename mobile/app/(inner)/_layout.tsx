@@ -1,13 +1,16 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useTone } from '@/components/calculator-face';
 import { useApp } from '@/lib/app-state';
 import { usePrivateScreen } from '@/lib/private-screen';
+import { forget, visit } from '@/lib/trail';
 
 /** Guards every private screen. A link or the Back button cannot open them without the PIN. */
 export default function InnerLayout() {
   const { unlocked } = useApp();
+  const path = usePathname();
+  useEffect(() => { if (unlocked) visit(path); else forget(); }, [path, unlocked]);
   // Also makes the preview in Android's recent-apps list blank.
   usePrivateScreen();
   const tone = useTone();

@@ -8,7 +8,7 @@ import { useApp } from '@/lib/app-state';
 import { detectText } from '@/lib/language';
 import { useTheme } from '@/lib/theme';
 
-const PHONE = /^\+?[0-9][0-9 ()-]{5,28}$/;
+export const PHONE = /^\+?[0-9][0-9 ()-]{5,28}$/;
 
 /** Who will see it, then the details, then the case code. Used by the manual and the guided report. */
 export function ReportForm({ details, onCancel, onSms, language: written }: {
@@ -26,6 +26,8 @@ export function ReportForm({ details, onCancel, onSms, language: written }: {
   const [failure, setFailure] = useState<'offline' | 'limit' | 'other' | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const reference = useRef(Crypto.randomUUID());
+  /** Lets this phone, and nobody else, open the report again. */
+  const [ownerKey] = useState(() => Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join(''));
   const set = (key: keyof typeof values) => (text: string) => setValues((old) => ({ ...old, [key]: text }));
   const missing = (key: keyof typeof values) => (checked && !values[key].trim() ? t.required : undefined);
   useTop(`${agreed}${code}`);
@@ -40,9 +42,9 @@ export function ReportForm({ details, onCancel, onSms, language: written }: {
     try {
       const result = await api.report({
         details: values.details.trim(), name: name.trim() || null, address: values.address.trim(), phone: values.phone.trim(),
-        contact_note: contact_note.trim() || null, pin, language: written ?? detectText(values.details, language), client_ref: reference.current,
+        contact_note: contact_note.trim() || null, pin, language: written ?? detectText(values.details, language), client_ref: reference.current, owner_key: ownerKey,
       });
-      addCase(result.case_code);
+      addCase(result.case_code, ownerKey);
       setCode(result.case_code);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;

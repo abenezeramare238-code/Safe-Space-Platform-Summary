@@ -25,7 +25,7 @@ import { useData } from "@/lib/use-data";
 const ACTIONS: Record<string, string> = {
   created: "Report received", assigned: "Assigned", unassigned: "Moved to the unassigned queue",
   claimed: "Taken from the queue", escalated: "Escalated", emergency: "Emergency alert received",
-  acknowledged: "Responded to the alert",
+  acknowledged: "Responded to the alert", edited: "She changed her report in the app",
 };
 
 const describe = (h: HistoryRow) =>

@@ -1,5 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Linking } from 'react-native';
+import { ContactList } from '@/components/contact-list';
+import { Group } from '@/components/group';
 import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
 import { Body, Bullets, Button, Card, Choices, Note, Problem, Screen, Title } from '@/components/ui';
@@ -11,12 +14,15 @@ import * as store from '@/lib/store';
 import { LANGUAGES } from '@/lib/strings';
 import { useTheme } from '@/lib/theme';
 
-type View = 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes' | 'look';
+type Section = 'support' | 'look' | 'storage' | 'sms';
+type View = 'video' | 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes' | 'look';
 
 export default function Settings() {
-  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, setAutoSms } = useApp();
+  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, setAutoSms, settings } = useApp();
   const { appearance, setAppearance } = useTheme();
   const [draft, setDraft] = useState(look);
+  const { color } = useTheme();
+  const [open, setOpen] = useState<Section | null>(null);
   const [view, setView] = useState<View>('list');
   const [next, setNext] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,8 +65,18 @@ export default function Settings() {
     cover = (
       <>
         <Title>{{ current: t.currentPin, new: t.newPin, again: t.pinAgain }[view]}</Title>
+        {view === 'current' && cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
         <Problem>{problem}</Problem>
         <PinPad key={view} onDone={onPin} />
+        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
+      </>
+    );
+  } else if (view === 'video') {
+    cover = (
+      <>
+        <Title>{t.tutorialAsk}</Title>
+        <Body>{t.tutorialBody}</Body>
+        <Button icon="play-circle-outline" label={t.tutorialOpen} onPress={() => { go('list'); void Linking.openURL(settings.tutorial_url!); }} />
         <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
       </>
     );
@@ -84,35 +100,39 @@ export default function Settings() {
     );
   }
 
+  const toggle = (name: Section) => { setDone(null); setOpen(open === name ? null : name); };
+  const heading = (text: string) => <Body style={{ fontWeight: '700' }}>{text}</Body>;
+
   return (
-    <Screen title={t.settings} cover={cover}>
-      {done && <Card tone="soft"><Body style={{ fontWeight: '700' }}>{done}</Body></Card>}
-      <Button kind="soft" icon="help-circle-outline" label={t.tourTitle} onPress={() => router.push('/tutorial')} />
-      <Card>
-        <Body style={{ fontWeight: '700' }}>{t.language}</Body>
-        <Choices options={LANGUAGES} value={language} onChange={(next) => { setDone(null); setLanguage(next); }} />
-      </Card>
-      <Card>
-        <Body style={{ fontWeight: '700' }}>{t.appearTitle}</Body>
-        <Choices value={appearance} onChange={setAppearance} options={[['system', t.lookSystem, 'cellphone'], ['light', t.lookLight, 'weather-sunny'], ['dark', t.lookDark, 'weather-night']]} />
-      </Card>
-      <Card>
-        <Button icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
-        {cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
-        <Button icon="palette-outline" label={t.lookSetting} onPress={() => { setDraft(look); go('look'); }} />
-        {canAutoSms && (
-          <>
-            <Button kind="soft" icon={autoSms ? 'message-check-outline' : 'message-off-outline'} label={autoSms ? t.autoSmsOn : t.autoSmsOff} onPress={onAutoSms} />
-            <Note>{t.autoSmsSeen}</Note>
-          </>
-        )}
-        <Button kind="soft" icon="chat-remove-outline" label={t.clearChat} onPress={() => go('chat')} />
-        {cases.length > 0 && <Button kind="soft" icon="folder-remove-outline" label={t.clearCodes} onPress={() => go('codes')} />}
-      </Card>
-      <Card>
-        <Body style={{ fontWeight: '700' }}>{t.privacyTitle}</Body>
+    <Screen title={t.settings} cover={cover} onBack={view === 'list' ? undefined : () => go('list')}>
+      {done && <Card tone="soft"><Body style={{ fontWeight: '700', color: color.onFoam }}>{done}</Body></Card>}
+      <Group icon="lifebuoy" title={t.supportTitle} sub={t.supportSub} open={open === 'support'} onPress={() => toggle('support')}>
+        <Button kind="soft" icon="play-circle-outline" label={t.tourTitle} onPress={() => router.push('/tutorial')} />
+        {settings.tutorial_url && <Button kind="soft" icon="youtube" label={t.watchVideo} onPress={() => go('video')} />}
+        {heading(t.contactsTitle)}
+        <ContactList />
+        {heading(t.privacyTitle)}
         <Bullets items={t.privacy} icon="shield-check" />
-      </Card>
+      </Group>
+      <Group icon="palette-outline" title={t.appearTitle} sub={t.appearSub} open={open === 'look'} onPress={() => toggle('look')}>
+        {heading(t.language)}
+        <Choices options={LANGUAGES} value={language} onChange={(next) => { setDone(null); setLanguage(next); }} />
+        {heading(t.modeTitle)}
+        <Choices value={appearance} onChange={setAppearance} options={[['system', t.lookSystem, 'cellphone'], ['light', t.lookLight, 'weather-sunny'], ['dark', t.lookDark, 'weather-night']]} />
+        {heading(t.lookSetting)}
+        <Button kind="soft" icon="apps" label={t.lookTitle} onPress={() => { setDraft(look); go('look'); }} />
+      </Group>
+      <Group icon="database-outline" title={t.storageTitle} sub={t.storageSub} open={open === 'storage'} onPress={() => toggle('storage')}>
+        <Button kind="soft" icon="chat-remove-outline" label={t.clearChat} onPress={() => go('chat')} />
+        <Button kind="soft" icon="folder-remove-outline" label={t.clearCodes} disabled={!cases.length} onPress={() => go('codes')} />
+      </Group>
+      {canAutoSms && (
+        <Group icon="message-alert-outline" title={t.offlineSms} open={open === 'sms'} onPress={() => toggle('sms')}>
+          <Button kind="soft" icon={autoSms ? 'message-check-outline' : 'message-off-outline'} label={autoSms ? t.autoSmsOn : t.autoSmsOff} onPress={onAutoSms} />
+          <Note>{t.autoSmsSeen}</Note>
+        </Group>
+      )}
+      <Button icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
     </Screen>
   );
 }

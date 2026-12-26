@@ -45,6 +45,11 @@ def verify_pin(pin: str, hashed: str) -> bool:
     return verify_password(_peppered(pin), hashed)
 
 
+def hash_owner_key(key: str) -> str:
+    """The key is 256 random bits, so a plain hash is enough."""
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
 @lru_cache
 def dummy_hash() -> str:
     """Compared against when an account or case does not exist, to keep timing equal."""
