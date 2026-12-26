@@ -1,0 +1,92 @@
+import Constants from 'expo-constants';
+import * as FileSystem from 'expo-file-system/legacy';
+
+export type Language = 'am' | 'sid' | 'en';
+export type Status = 'New' | 'Accepted' | 'In progress' | 'Referred' | 'Closed';
+
+export interface Contact {
+  id: string; label: string; phone: string | null; telegram: string | null; is_emergency_sms: boolean;
+}
+export interface Faq { id: string; language: Language; question: string; answer: string }
+export interface Turn { role: 'user' | 'assistant'; content: string }
+export interface ChatReply {
+  reply: string; reply_language: Language; model_user_text: string; model_reply_text: string;
+  show_emergency: boolean; offer_report: boolean;
+}
+export interface Draft { explanation: string; summary: string; reply_language: Language }
+export interface CaseStatus { case_code: string; status: Status; created_at: string; updated_at: string }
+export interface ReportBody {
+  details: string; name: string; address: string; phone: string; contact_note: string | null;
+  pin: string; language: Language; client_ref: string;
+}
+
+/** During development the backend runs on the same computer as Expo. */
+function baseUrl(): string {
+  const set = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  if (set) return set;
+  return `http://${Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost'}:8000`;
+}
+
+/** status 0 means that no answer arrived: no internet, or the server is unreachable. */
+export class ApiError extends Error {
+  constructor(public status: number, public fields: string[] = [], public showEmergency = false) {
+    super(`request failed (${status})`);
+  }
+}
+
+async function request(path: string, body?: unknown, timeout = 20_000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  let response: Response;
+  try {
+    response = await fetch(baseUrl() + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError(0);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(response.status, data.fields, data.detail?.show_emergency === true);
+  }
+  return response;
+}
+
+const json = async <T>(path: string, body?: unknown, timeout?: number) =>
+  (await request(path, body, timeout)).json() as Promise<T>;
+
+export const api = {
+  contacts: () => json<Contact[]>('/reports/contacts'),
+  faqs: (language: Language) => json<Faq[]>(`/reports/faqs?language=${language === 'sid' ? 'am' : language}`),
+  report: (body: ReportBody) => json<{ case_code: string }>('/reports', body, 30_000),
+  emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
+  lookup: (case_code: string, pin: string) => json<CaseStatus>('/reports/lookup', { case_code, pin }),
+  chat: (message: string, language: Language, history: Turn[]) =>
+    json<ChatReply>('/ai/chat', { message, language, history }, 90_000),
+  draft: (language: Language, history: Turn[]) => json<Draft>('/ai/report-draft', { language, history }, 120_000),
+  speech: async (text: string, language: Language) =>
+    new Uint8Array(await (await request('/ai/speech', { text, language }, 90_000)).arrayBuffer()),
+
+  async transcribe(uri: string, language: Language): Promise<string> {
+    const task = FileSystem.createUploadTask(`${baseUrl()}/ai/transcribe?language=${language}`, uri, {
+      httpMethod: 'POST',
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: { 'Content-Type': 'audio/m4a' },
+    });
+    const timer = setTimeout(() => void task.cancelAsync(), 90_000);
+    try {
+      const result = await task.uploadAsync();
+      if (!result || result.status !== 200) throw new ApiError(result?.status ?? 0);
+      return (JSON.parse(result.body) as { text: string }).text;
+    } catch (error) {
+      throw error instanceof ApiError ? error : new ApiError(0);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+};

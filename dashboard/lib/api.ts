@@ -1,0 +1,77 @@
+const MESSAGES: Record<string, string> = {
+  wrong_email_or_password: "The email or password is wrong.",
+  too_many_attempts: "Too many attempts. Wait 15 minutes and try again.",
+  too_many_requests: "Too many requests. Wait a minute and try again.",
+  wrong_current_password: "Your current password is wrong.",
+  choose_a_different_password: "Choose a password you have not used here.",
+  email_already_used: "Another account already uses this email.",
+  name_already_used: "Another organization already has this name.",
+  organization_in_use: "This organization has people, contacts or cases, so it cannot be deleted.",
+  choose_another_default_first: "Make another organization the default first.",
+  phone_or_telegram_required: "Add a phone number or a Telegram name.",
+  emergency_sms_needs_a_phone: "A contact for emergency SMS needs a phone number.",
+  already_assigned: "A coworker already has this case.",
+  already_acknowledged: "A coworker has already responded.",
+  acknowledge_the_alert_first: "Respond to the emergency alert first.",
+  not_a_coworker: "That person is no longer available. Choose someone else.",
+  status_unchanged: "The case already has this status.",
+  case_not_found: "This case does not exist or belongs to another organization.",
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, fields?: string[]) {
+    super(
+      MESSAGES[code] ??
+        (fields?.length
+          ? `Check: ${fields.map((f) => f.replaceAll("_", " ")).join(", ")}.`
+          : status >= 500
+            ? "The server did not answer. Try again in a moment."
+            : "That did not work. Try again."),
+    );
+  }
+}
+
+async function send(path: string, method: string, body?: unknown): Promise<Response> {
+  try {
+    return await fetch(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        "X-Requested-With": "dashboard",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(503, "offline");
+  }
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Renew the short access cookie. Simultaneous callers share one request. */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= send("/auth/refresh", "POST")
+    .then((r) => r.ok, () => false)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+export const SIGNED_OUT = "signed-out";
+
+export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  let response = await send(path, method, body);
+  if (response.status === 401 && path !== "/auth/login" && (await refreshSession())) {
+    response = await send(path, method, body);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401 && path !== "/auth/login") window.dispatchEvent(new Event(SIGNED_OUT));
+    throw new ApiError(response.status, typeof data.detail === "string" ? data.detail : "unknown", data.fields);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : "That did not work. Try again.";

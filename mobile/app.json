@@ -5,31 +5,29 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "calculator",
     "userInterfaceStyle": "light",
+    "newArchEnabled": true,
     "ios": {
+      "supportsTablet": true,
       "bundleIdentifier": "com.example.calculator",
-      "supportsTablet": false
+      "infoPlist": { "LSApplicationQueriesSchemes": ["tg"] }
     },
     "android": {
-      "package": "com.example.calculator"
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
+      "package": "com.example.calculator",
+      "allowBackup": false,
+      "adaptiveIcon": { "backgroundColor": "#4A4D52", "foregroundImage": "./assets/icon-foreground.png" },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "RECORD_AUDIO"],
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "edgeToEdgeEnabled": true
     },
     "plugins": [
+      "expo-router",
       "expo-secure-store",
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Used only when you ask."
-        }
-      ],
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Used only when you record."
-        }
-      ]
-    ]
+      ["expo-splash-screen", { "image": "./assets/icon-foreground.png", "imageWidth": 160, "backgroundColor": "#4A4D52" }],
+      ["expo-location", { "locationWhenInUsePermission": "Used only when you choose to share where you are." }],
+      ["expo-av", { "microphonePermission": "Used only when you tap the microphone." }]
+    ],
+    "experiments": { "typedRoutes": true }
   }
 }
