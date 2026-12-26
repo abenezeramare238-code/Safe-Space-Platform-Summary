@@ -3,16 +3,19 @@ import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { OfflineCard } from '@/components/help';
 import { Body, Bullets, Button, Card, Field, Problem, Title, useTop } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type Language } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
+import { detectText } from '@/lib/language';
 import { useTheme } from '@/lib/theme';
 
 const PHONE = /^\+?[0-9][0-9 ()-]{5,28}$/;
 
 /** Who will see it, then the details, then the case code. Used by the manual and the guided report. */
-export function ReportForm({ details, onCancel, onSms }: {
+export function ReportForm({ details, onCancel, onSms, language: written }: {
   /** Already approved text from the advisor. Without it she writes what happened here. */
   details?: string; onCancel: () => void; onSms: () => void;
+  /** The language of `details` */
+  language?: Language;
 }) {
   const { t, pin, language, addCase } = useApp();
   const { color } = useTheme();
@@ -30,14 +33,14 @@ export function ReportForm({ details, onCancel, onSms }: {
 
   async function send() {
     setChecked(true);
-    const { contact_note, ...needed } = values;
+    const { contact_note, name, ...needed } = values;
     if (Object.values(needed).some((v) => !v.trim()) || !phoneOk || !pin) return;
     setBusy(true);
     setFailure(null);
     try {
       const result = await api.report({
-        details: values.details.trim(), name: values.name.trim(), address: values.address.trim(), phone: values.phone.trim(),
-        contact_note: contact_note.trim() || null, pin, language, client_ref: reference.current,
+        details: values.details.trim(), name: name.trim() || null, address: values.address.trim(), phone: values.phone.trim(),
+        contact_note: contact_note.trim() || null, pin, language: written ?? detectText(values.details, language), client_ref: reference.current,
       });
       addCase(result.case_code);
       setCode(result.case_code);
@@ -73,7 +76,7 @@ export function ReportForm({ details, onCancel, onSms }: {
   return (
     <Card>
       {details === undefined && <Field label={t.whatHappened} multiline maxLength={8000} value={values.details} onChangeText={set('details')} error={missing('details')} />}
-      <Field label={t.name} maxLength={160} value={values.name} onChangeText={set('name')} error={missing('name')} />
+      <Field label={t.name} maxLength={160} value={values.name} onChangeText={set('name')} />
       <Field label={t.address} maxLength={400} value={values.address} onChangeText={set('address')} error={missing('address')} />
       <Field label={t.phone} keyboardType="phone-pad" maxLength={30} value={values.phone} onChangeText={set('phone')}
         error={missing('phone') ?? (checked && !phoneOk ? t.badPhone : undefined)} />

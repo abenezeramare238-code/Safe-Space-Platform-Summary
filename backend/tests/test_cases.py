@@ -196,3 +196,16 @@ async def test_lookup_is_rate_limited(world, anon):
         limiter.enabled = False
         limiter.reset()
     assert codes[:10] == [404] * 10 and codes[10:] == [429] * 2
+
+
+async def test_her_name_is_optional(world, anon, login, report_body):
+    body = {k: v for k, v in report_body.items() if k != "name"}
+    for nameless in (body, body | {"name": None}, body | {"name": "  "}):
+        assert (await anon.post("/reports", json=nameless)).status_code == 201
+    partner = await login(world.a1)
+    items = (await partner.get("/partner/cases?view=all")).json()
+    for case in items:
+        detail = (await partner.get(f"/partner/cases/{case['id']}")).json()
+        assert detail["name"] is None and detail["phone"] == report_body["phone"]
+    assert len(items) == 3
+    assert (await anon.post("/reports", json=body | {"phone": ""})).status_code == 422

@@ -5,6 +5,9 @@ import { toHistory } from '../lib/chat.ts';
 import { fromBase64, toBase64 } from '../lib/bytes.ts';
 import { isGuessable } from '../lib/pin-rules.ts';
 import { emergencySms } from '../lib/sms.ts';
+import { readFileSync } from 'node:fs';
+import { detectText } from '../lib/language.ts';
+import { flatten, SOURCES, stringsFor } from '../lib/strings.ts';
 
 const run = (keys: string) => keys.split(' ').flatMap((k) => (/^\d+$/.test(k) ? [...k] : [k])).reduce((s, k) => press(s, k as Key), EMPTY);
 
@@ -52,4 +55,28 @@ test('history starts with her and leaves out built-in answers', () => {
 test('base64 round trip', () => {
   const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => i % 256);
   assert.deepEqual(fromBase64(toBase64(bytes)), bytes);
+});
+
+test('typed text is answered in its own language', () => {
+  for (const chosen of ['am', 'sid', 'en'] as const) {
+    assert.equal(detectText('ባለቤቴ መታኝ', chosen), 'am');
+    assert.equal(detectText('My husband hit me, what can I do?', chosen), 'en');
+    assert.equal(detectText('Xxxxa yyyoo zzzate', chosen), chosen);
+    assert.equal(detectText('123', chosen), chosen);
+  }
+});
+
+test('the server has the same texts as the app', () => {
+  const file = JSON.parse(readFileSync(new URL('../../backend/app/data/app_texts.json', import.meta.url), 'utf8'));
+  const [am, en] = [flatten(SOURCES.am), flatten(SOURCES.en)];
+  assert.deepEqual(Object.keys(am).sort(), Object.keys(en).sort());
+  assert.deepEqual(file, Object.keys(en).map((key) => ({ key, am: am[key], en: en[key] })), 'run: npm run texts');
+});
+
+test('Sidama texts replace Amharic, and a missing one stays Amharic', () => {
+  const t = stringsFor('sid', { exit: 'S1', 'privacy.1': 'S2', 'status.New.0': 'S3' });
+  assert.equal(t.exit, 'S1');
+  assert.deepEqual([t.privacy[0], t.privacy[1]], [SOURCES.am.privacy[0], 'S2']);
+  assert.deepEqual(t.status.New, ['S3', SOURCES.am.status.New[1]]);
+  assert.equal(t.back, SOURCES.am.back);
 });

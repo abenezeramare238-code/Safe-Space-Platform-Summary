@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, func, text,
+    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -70,6 +70,19 @@ class Invitation(IdMixin, Base):
     # Empty means no time limit.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UiText(IdMixin, Base):
+    """The app's own words in Sidama. The app carries Amharic and English itself."""
+
+    __tablename__ = "ui_texts"
+    __table_args__ = (UniqueConstraint("language", "key", name="uq_ui_text"),)
+
+    language: Mapped[str] = mapped_column(String(8))
+    key: Mapped[str] = mapped_column(String(80))
+    text: Mapped[str] = mapped_column(Text)
+    # False for a machine translation that no Sidama speaker has looked at yet.
+    checked: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class SystemSettings(Base):

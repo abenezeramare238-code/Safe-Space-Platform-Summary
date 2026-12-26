@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
-import { Body, Button, Card, Icon, Note, Screen, Working } from '@/components/ui';
-import { api, ApiError, type Faq } from '@/lib/api';
+import { Body, Button, Card, Choices, Icon, Note, Screen, Working } from '@/components/ui';
+import { api, ApiError, type Faq, type Language } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
 import { discard, finishRecording, MAX_RECORDING_MS, play, startRecording, stopAll } from '@/lib/audio';
 import { MAX_SAVED, toHistory, type Message } from '@/lib/chat';
+import { detectText } from '@/lib/language';
 import * as store from '@/lib/store';
+import { LANGUAGES } from '@/lib/strings';
 import { ease, lift, radius, themed, useTheme, type Touch } from '@/lib/theme';
 
 type Voice = 'idle' | 'recording' | 'transcribing';
@@ -21,6 +23,9 @@ export default function Advisor() {
   const emergency = useEmergency();
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [text, setText] = useState('');
+  /** Set while the text in the box came from her voice. */
+  const [heard, setHeard] = useState<Partial<Record<Language, string>> | null>(null);
+  const [spoken, setSpoken] = useState<Language | null>(null);
   const [thinking, setThinking] = useState(false);
   const [failure, setFailure] = useState<{ offline: boolean; danger: boolean } | null>(null);
   const [voice, setVoice] = useState<Voice>('idle');
@@ -48,14 +53,17 @@ export default function Advisor() {
     const message = retry && last?.role === 'user' ? last.text : text.trim();
     if (!message || thinking) return;
     const before = retry ? all.slice(0, -1) : all;
-    const mine: Message = { id: Crypto.randomUUID(), role: 'user', text: message, language };
+    // She is answered in the language she used, whatever language the buttons are in.
+    const asked = retry && last ? last.language : spoken ?? detectText(message, language);
+    const mine: Message = { id: Crypto.randomUUID(), role: 'user', text: message, language: asked };
     save([...before, mine]);
-    setText(''); setNote(null); setFailure(null); setThinking(true);
+    setText(''); setHeard(null); setSpoken(null); setNote(null); setFailure(null); setThinking(true);
     try {
-      const r = await api.chat(message, language, toHistory(before, 12));
+      const r = await api.chat(message, asked, toHistory(before, 12));
       save([...before, { ...mine, modelText: r.model_user_text }, {
         id: Crypto.randomUUID(), role: 'assistant', text: r.reply, language: r.reply_language, modelText: r.model_reply_text,
         sources: r.sources, offerReport: r.offer_report, danger: r.show_emergency,
+        untranslated: r.reply_language !== asked,
       }]);
     } catch (e) {
       const error = e instanceof ApiError ? e : new ApiError(0);
@@ -73,9 +81,11 @@ export default function Advisor() {
     const file = await finishRecording();
     try {
       if (!file) throw new ApiError(0);
-      const heard = await api.transcribe(file, language);
+      const result = await api.transcribe(file, language);
       if (!here.current) return;
-      setText((old) => (old.trim() ? `${old.trim()} ${heard}` : heard));
+      setText(result.text);
+      setSpoken(result.language);
+      setHeard({ ...result.others, [result.language]: result.text });
       setNote(t.checkText);
     } catch (e) {
       if (here.current) setNote(e instanceof ApiError && e.status === 422 ? t.nothingHeard : t.voiceFailed);
@@ -121,6 +131,12 @@ export default function Advisor() {
   const composer = (
     <View style={styles.composer}>
       {note && <Note style={{ color: color.text }}>{note}</Note>}
+      {spoken && heard && Object.keys(heard).length > 1 && voice === 'idle' && (
+        <>
+          <Note>{t.heardAs}</Note>
+          <Choices value={spoken} options={LANGUAGES.filter(([code]) => heard[code])} onChange={(code) => { setSpoken(code); setText(heard[code] ?? ''); }} />
+        </>
+      )}
       {voice === 'recording' ? (
         <Button icon="stop" label={t.recording} onPress={onMic} />
       ) : (
@@ -130,7 +146,7 @@ export default function Advisor() {
               <Icon name="microphone" size={28} color={color.onFoam} />
             </Pressable>
           )}
-          <TextInput value={text} onChangeText={setText} multiline maxLength={2000} editable={voice === 'idle'}
+          <TextInput value={text} onChangeText={(value) => { setText(value); if (!value.trim()) { setSpoken(null); setHeard(null); } }} multiline maxLength={2000} editable={voice === 'idle'}
             accessibilityLabel={t.chatPlaceholder} placeholder={voice === 'transcribing' ? t.transcribing : t.chatPlaceholder} placeholderTextColor={color.soft}
             autoComplete="off" importantForAutofill="no" autoCorrect={false} spellCheck={false} style={styles.input} />
           <Pressable accessibilityRole="button" accessibilityLabel={t.send} accessibilityState={{ disabled: !text.trim() || thinking }}
@@ -167,7 +183,7 @@ export default function Advisor() {
                   <Text style={styles.playText}>{speaking?.id !== m.id ? t.play : speaking.loading ? t.loadingVoice : t.stop}</Text>
                 </Pressable>
               )}
-              {m.role === 'assistant' && language !== 'am' && m.language === 'am' && m.modelText && <Note>{t.amharicOnly}</Note>}
+              {m.untranslated && <Note>{t.amharicOnly}</Note>}
             </View>
             {m.offerReport && m === last && declined !== m.id && (
               <Card>

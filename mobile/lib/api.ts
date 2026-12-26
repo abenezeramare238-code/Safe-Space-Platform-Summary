@@ -18,10 +18,12 @@ export interface AppSettings {
   platform_name: string; tutorial_url: string | null; police_phone: string | null;
   advisor_enabled: boolean; voice_enabled: boolean;
 }
+/** What she said, the language it was in, and the same recording heard as the other languages. */
+export interface Heard { text: string; language: Language; others: Partial<Record<Language, string>> }
 export interface Draft { explanation: string; summary: string; reply_language: Language }
 export interface CaseStatus { case_code: string; status: Status; created_at: string; updated_at: string }
 export interface ReportBody {
-  details: string; name: string; address: string; phone: string; contact_note: string | null;
+  details: string; name: string | null; address: string; phone: string; contact_note: string | null;
   pin: string; language: Language; client_ref: string;
 }
 
@@ -65,13 +67,13 @@ async function request(path: string, body?: unknown, timeout = 20_000): Promise<
 const json = async <T>(path: string, body?: unknown, timeout?: number) =>
   (await request(path, body, timeout)).json() as Promise<T>;
 
-async function transcribeInBrowser(address: string, uri: string): Promise<string> {
+async function transcribeInBrowser(address: string, uri: string): Promise<Heard> {
   try {
     const recording = await (await fetch(uri)).blob();
     const type = recording.type.split(';')[0] || 'audio/webm';
     const response = await fetch(address, { method: 'POST', headers: { 'Content-Type': type }, body: recording });
     if (!response.ok) throw new ApiError(response.status);
-    return ((await response.json()) as { text: string }).text;
+    return (await response.json()) as Heard;
   } catch (error) {
     throw error instanceof ApiError ? error : new ApiError(0);
   }
@@ -79,8 +81,9 @@ async function transcribeInBrowser(address: string, uri: string): Promise<string
 
 export const api = {
   contacts: () => json<Contact[]>('/reports/contacts'),
+  sidama: () => json<Record<string, string>>('/reports/texts?language=sid'),
   settings: () => json<AppSettings>('/reports/app-settings'),
-  faqs: (language: Language) => json<Faq[]>(`/reports/faqs?language=${language === 'sid' ? 'am' : language}`),
+  faqs: (language: Language) => json<Faq[]>(`/reports/faqs?language=${language}`),
   report: (body: ReportBody) => json<{ case_code: string }>('/reports', body, 30_000),
   emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
   lookup: (case_code: string, pin: string) => json<CaseStatus>('/reports/lookup', { case_code, pin }),
@@ -90,7 +93,7 @@ export const api = {
   speech: async (text: string, language: Language) =>
     new Uint8Array(await (await request('/ai/speech', { text, language }, 180_000)).arrayBuffer()),
 
-  async transcribe(uri: string, language: Language): Promise<string> {
+  async transcribe(uri: string, language: Language): Promise<Heard> {
     const address = `${baseUrl()}/ai/transcribe?language=${language}`;
     if (Platform.OS === 'web') return transcribeInBrowser(address, uri);
     const task = FileSystem.createUploadTask(address, uri, {
@@ -102,7 +105,7 @@ export const api = {
     try {
       const result = await task.uploadAsync();
       if (!result || result.status !== 200) throw new ApiError(result?.status ?? 0);
-      return (JSON.parse(result.body) as { text: string }).text;
+      return JSON.parse(result.body) as Heard;
     } catch (error) {
       throw error instanceof ApiError ? error : new ApiError(0);
     } finally {

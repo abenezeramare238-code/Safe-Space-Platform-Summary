@@ -2,22 +2,22 @@ import * as Location from 'expo-location';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
 import { Tutorial } from '@/components/tutorial';
-import { Backdrop, Body, Bullets, Button, Card, Choices, Icon, Problem, Title } from '@/components/ui';
+import { Backdrop, Body, Bullets, Button, Card, Choices, Icon, Problem, SafeArea, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { canAutoSms } from '@/lib/auto-sms';
 import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
 import { LANGUAGES } from '@/lib/strings';
 import { useTheme } from '@/lib/theme';
 
-type Step = 'welcome' | 'tour' | 'pin' | 'again' | 'look' | 'location' | 'how';
+type Step = 'welcome' | 'tour' | 'pin' | 'again' | 'look' | 'location' | 'sms' | 'how';
 
 /** Shown once, on first launch. */
 export default function Welcome() {
-  const { t, ready, language, setLanguage, completeSetup, look, setLook } = useApp();
+  const { t, ready, language, setLanguage, completeSetup, look, setLook, setAutoSms } = useApp();
   const { color } = useTheme();
   const [step, setStep] = useState<Step>('welcome');
   const [first, setFirst] = useState('');
@@ -42,6 +42,12 @@ export default function Welcome() {
     setBusy(true);
     if (ask) await Location.requestForegroundPermissionsAsync().catch(() => undefined);
     setBusy(false);
+    setStep(canAutoSms ? 'sms' : 'how');
+  }
+  async function sms(allow: boolean) {
+    setBusy(true);
+    await setAutoSms(allow);
+    setBusy(false);
     setStep('how');
   }
   async function finish() {
@@ -52,7 +58,7 @@ export default function Welcome() {
 
   return (
     <Backdrop>
-    <SafeAreaView style={{ flex: 1 }}>
+    <SafeArea>
       <ScrollView key={step} contentContainerStyle={{ padding: 22, gap: 18, flexGrow: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }}>
         {step === 'welcome' && (
           <>
@@ -97,6 +103,16 @@ export default function Welcome() {
             <Button kind="soft" label={t.locationSkip} disabled={busy} onPress={() => location(false)} />
           </View>
         )}
+        {step === 'sms' && (
+          <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
+            <Icon name="message-alert" size={64} color={color.brand} />
+            <Title>{t.autoSmsTitle}</Title>
+            <Body>{t.autoSmsBody}</Body>
+            <Card tone="soft"><Body style={{ color: color.onFoam }}>{t.autoSmsSeen}</Body></Card>
+            <Button label={t.autoSmsAllow} busy={busy} onPress={() => sms(true)} />
+            <Button kind="soft" label={t.autoSmsSkip} disabled={busy} onPress={() => sms(false)} />
+          </View>
+        )}
         {step === 'how' && (
           <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
             <Icon name="calculator" size={64} color={color.brand} />
@@ -107,7 +123,7 @@ export default function Welcome() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </SafeArea>
     </Backdrop>
   );
 }

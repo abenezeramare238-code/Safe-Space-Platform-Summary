@@ -80,6 +80,7 @@ A link points to the first address in `DASHBOARD_ORIGINS`. While that is `http:/
 
 - **System:** platform name and tagline, YouTube tutorial link, police number, AI advisor on or off, voice on or off, when a new case counts as waiting too long, the usual invitation expiry, and whether email and the AI key are set up.
 - **Contacts:** the numbers and Telegram names shown in the app, and who receives emergency SMS.
+- **Sidama:** every text of the app in Sidaamu Afoo. Addis AI translates them by itself when the backend starts with a key. Correct them here; a corrected text is never overwritten. Sidama Help questions are under **Questions**.
 
 ## 2. Run the app on a phone
 
@@ -95,7 +96,7 @@ npx expo start
 2. Scan the QR code with Expo Go (Android) or the Camera (iPhone).
 3. The app finds the backend by itself, at port 8000 on the computer running Expo. If it cannot, allow port 8000 through the computer's firewall, or copy `mobile/.env.example` to `mobile/.env` and set `EXPO_PUBLIC_API_URL`, for example `http://192.168.1.20:8000`.
 
-**Expo Go cannot show the icon.** There, the chosen name changes only inside the calculator. To see the name and icon change on the Home screen, build an installable Android app:
+**Expo Go cannot change the icon or send SMS by itself.** There, the name changes only inside the calculator, and an emergency SMS opens the messages app. For both, build an installable Android app:
 
 ```bash
 npm install -g eas-cli
@@ -105,6 +106,15 @@ eas build --platform android --profile preview --environment preview   # gives a
 ```
 
 Use an **https** address for real use. For a test on your own Wi-Fi, an `http://YOUR-IP:8000` address also works: the build then allows plain http. Change `com.example.calculator` in `mobile/app.json` first.
+
+### Automatic emergency SMS (Android)
+
+In the installed app, set-up asks once whether the emergency SMS may go by itself. If she allows it, then without internet the app sends her location as soon as she confirms the emergency. If she refuses, or the network does not take the message, the messages app opens with the text ready, as before. She can change this in the app's Settings.
+
+- It costs normal SMS airtime and needs phone signal.
+- "Sent" means the network took the message for at least one number, not that someone read it.
+- The permission can be seen in the phone's settings, and the message may stay in the sent messages. The app says so before she chooses.
+- iPhone never allows it. Google Play accepts this permission only after a special request.
 
 ### See the app in a browser
 
@@ -123,15 +133,16 @@ Use an **https** address for real use. For a test on your own Wi-Fi, an `http://
 3. Sign in to the dashboard as both caseworkers in two browsers, then press Emergency on the phone. Both sound the alarm until one responds.
 4. Press Tutorial and Help on the home page. Tutorial needs a video link in the dashboard's Settings.
 5. Ask the advisor something unrelated, such as a recipe. It declines.
-6. Turn on flight mode and press Emergency. The message app opens with the number and place filled in.
+6. Turn off Wi-Fi and mobile data and press Emergency. The SMS goes by itself (installed app, if allowed) or the messages app opens with the number and place filled in.
+7. Leave the app in English and speak Amharic to the advisor. It writes Amharic and answers in Amharic.
 
 **The Police 991 button is real.** Do not press it in a demo.
 
 ## 3. Tests
 
 ```bash
-docker compose exec backend python -m pytest -p no:cacheprovider   # 76 tests, uses its own temporary database
-cd mobile && npm test                                              # calculator, PIN, SMS and chat logic (Node 22.18+)
+docker compose exec backend python -m pytest -p no:cacheprovider   # 88 tests, uses its own temporary database
+cd mobile && npm test                                              # calculator, PIN, SMS, language and chat logic (Node 22.18+)
 cd mobile && npm run typecheck
 cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 ```
@@ -177,12 +188,17 @@ The app shows which entries an answer came from. This check cannot catch a wrong
 
 Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official SDK supports Sidama translation. If it is ever refused, Sidama chat shows the fallback (report form or call), while Sidama voice and reports still work.
 
+**Spoken language.** Addis AI does not detect a language; it must be told one. So the backend has each recording written down as Amharic, Sidama and English together, then asks the chat model which one makes sense. She sees the result with the other two one tap away, because this can be wrong. The answer, reading aloud and report then use that language, whatever language the buttons are in. Each recording costs three transcriptions and one short chat. Typed text is recognised on the phone: Ethiopic letters are Amharic, common English words are English, anything else is the app's language.
+
+**Sidama texts.** The app has Amharic and English built in. Sidama comes from the server and is kept on the phone. A missing text, or one in which the machine changed a number, stays Amharic. After you change `mobile/lib/strings.ts`, run `npm run texts` in `mobile/` so the server knows the new texts.
+
 ### Choices made where the brief was open
 
 - **Expo SDK 54**, because it is the last SDK with `expo-av` and the one App Store Expo Go supports. `expo-av` is deprecated; move to `expo-audio` when you upgrade.
 - **Case codes** are `HW-` plus four letters or digits, not only digits: about 920,000 codes instead of 10,000. Five wrong PINs lock a case's lookup for 15 minutes.
 - **Case PIN** is the app PIN she has when she sends the report. Changing the app PIN does not change older cases; the app says so.
 - **Name and icon** are a fixed list: six names and six icons. Android cannot rename an app freely while it runs, only switch between built-in entries. All of them fit a calculator, because an icon called Weather that opens a calculator would raise questions. Edit `mobile/looks.json` to change the list, then rebuild. On iPhone only the name inside the calculator changes.
+- **Her name is optional** in a report. Address and phone are still needed, so that a caseworker can reach her. The dashboard shows "Not given".
 - **Extra columns** beyond the brief support emergency acknowledgement, location accuracy, safe retries, lookup locks, sign-out and "how is it safe to contact you".
 - **Case codes are also saved inside the app**, encrypted, so she need not write them down.
 - **Easy PINs** such as 123456 are refused, since anyone may type them on a calculator.
@@ -192,7 +208,7 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 **People must check**
 - **Law:** entries were summarised from an English copy of the Criminal Code (Proclamation 414/2004) and not checked by a lawyer or against later amendments. Article 620 covers rape "outside wedlock", and the knowledge base says so.
 - **Amharic:** the app text, FAQs, legal summaries and danger words were not written by a native speaker. Have one review all of them.
-- **Sidama:** there is no Sidama button text or FAQ. Sidama users see Amharic buttons. Supply a set in `mobile/lib/strings.ts`.
+- **Sidama:** the texts are machine translations. A Sidama speaker must read them under Settings, Sidama, emergency and consent texts first.
 - **Hotlines:** 7711 and 991 came from UNFPA and UK government pages. Call them. No confirmed Hawassa-specific number was found, so none is included.
 - **Contacts:** replace every DEMO number. The emergency SMS number must be a mobile that someone watches day and night.
 - **Tutorial video:** add the YouTube link in Settings. Choose a neutral title and picture, because it can stay in her YouTube history.
@@ -235,15 +251,19 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 Checked on 26 December 2026, on Linux.
 
 **Run and passed**
-- All 76 backend tests on a real PostgreSQL 16, including the ones the brief lists.
+- All 88 backend tests on a real PostgreSQL 16, including the ones the brief lists.
 - Database migration, demo data, dashboard type check, lint and production build.
-- The dashboard in Chromium against the live API: sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
+- The dashboard in Chromium against the live API: the Sidama page, a report without a name, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
 - The database update, on data made by the first version.
 - The generated Android project: 36 name and icon entries, exactly one switched on.
 - Mobile logic tests, type check, and Android and iOS JavaScript bundles.
+- The Android project contains the SMS permission and the automatic SMS module. The choices around it (sent, not sent, turned off) ran in Chromium with a stand-in for the phone.
 - Survivor screens in Chromium against the live API, light and dark, in Amharic and English. A real browser recording was sent and turned into text, and a reply really played and stopped on Exit. Stand-ins replaced Addis AI, SecureStore, files, SMS and screenshot blocking.
 
 **Not tested**
+- **Automatic SMS on a phone.** The Android code has not been compiled or run. Send a test to your own number before anyone relies on it.
+- **Shaking pages on a phone.** The cause was found by reading the code of React Native and repeating its sums, not on a device.
+- **Language detection and Sidama quality** with the real Addis AI and real voices.
 - **Changing the icon on a phone.** The Android build tools could not be downloaded, so this code has not been compiled. Test it first in your APK.
 - **Sending real email.** Tests use a stand-in mail server.
 - **A physical phone or emulator.** SecureStore, GPS, SMS, recording, playback, screenshot blocking, the lock on leaving the app and the installed icon have not run on a device. Test these first.

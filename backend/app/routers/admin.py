@@ -11,14 +11,16 @@ from ..config import get_settings
 from ..deps import Admin, Db, admin_only, limiter
 from ..models import (
     STATUSES, CaseHistory, Contact, Faq, Invitation, KnowledgeBaseEntry, Organization, Report, StaffUser,
+    UiText,
 )
 from ..realtime import hub
 from ..schemas import (
     AiCheck, AnalyticsOut, ContactIn, ContactOut, FaqIn, FaqOut, InvitationCreated, InvitationOut, InviteIn,
     KnowledgeImport, KnowledgeIn, KnowledgeOut, PartnerOut, PartnerUpdate, SettingsIn, SettingsOut,
+    TextIn, TextRow, TextsOut,
 )
 from ..security import hash_password, utcnow
-from ..services import cases, invitations
+from ..services import cases, invitations, translations
 from ..services import settings as system_settings
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_only)])
@@ -121,6 +123,39 @@ async def test_ai(request: Request, db: Db) -> list[AiCheck]:
     """Why does voice or chat not work? Runs each Addis AI service once and says."""
     await db.close()
     return [AiCheck(**r) for r in await request.app.state.addis.self_test()]
+
+
+# ---- the app's Sidama texts ----------------------------------------------
+@router.get("/texts")
+async def list_texts(db: Db) -> TextsOut:
+    saved = {r.key: r for r in await db.scalars(select(UiText).where(UiText.language == "sid"))}
+    return TextsOut(working=translations.working(), rows=[
+        TextRow(key=s["key"], amharic=s["am"], english=s["en"],
+                text=saved[s["key"]].text if s["key"] in saved else None,
+                checked=s["key"] in saved and saved[s["key"]].checked)
+        for s in translations.SOURCES])
+
+
+@router.post("/texts/translate", status_code=202)
+@limiter.limit("6/minute")
+async def translate_texts(request: Request) -> dict[str, bool]:
+    if not get_settings().addis_api_key:
+        raise HTTPException(409, "advisor_not_set_up")
+    translations.start(request.app.state.addis)
+    return {"working": translations.working()}
+
+
+@router.put("/texts/{key}")
+async def save_text(key: str, body: TextIn, db: Db) -> dict[str, str]:
+    if key not in translations.KEYS:
+        raise HTTPException(404, "not_found")
+    row = await db.scalar(select(UiText).where(UiText.language == "sid", UiText.key == key))
+    if row is None:
+        row = UiText(language="sid", key=key)
+        db.add(row)
+    row.text, row.checked = body.text, body.checked
+    await db.commit()
+    return {"key": key}
 
 
 # ---- caseworker invitations and accounts --------------------------------

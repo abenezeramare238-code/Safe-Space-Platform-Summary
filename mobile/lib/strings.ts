@@ -52,8 +52,8 @@ const en = {
 
   callTitle2: 'Call or message', callNote: 'You do not need to give your name. Calls and messages can be seen later on this phone.',
   reportTitle: 'Write a report', beforeTitle: 'Before you write your details',
-  before: ['A caseworker at EECMY-DASSC will see what you write, your name, address and phone number.', 'Administrators of this system cannot see them.', 'You can cancel now. Nothing is sent until you press Send report.'],
-  whatHappened: 'What happened?', name: 'Your name', address: 'Where you live', phone: 'Your phone number',
+  before: ['A caseworker at EECMY-DASSC will see what you write, your address and phone number, and your name if you give it.', 'Administrators of this system cannot see them.', 'You can cancel now. Nothing is sent until you press Send report.'],
+  whatHappened: 'What happened?', name: 'Your name (optional)', address: 'Where you live', phone: 'Your phone number',
   safeContact: 'When and how is it safe to contact you? (optional)', sendReport: 'Send report', required: 'Please fill in this field.', badPhone: 'Check the phone number.',
   sendFailed: 'The report was not sent. What you wrote is still here. Try again.', tooMany: 'Too many tries. Please wait a little and try again.',
   receivedTitle: 'Your report was received', receivedBody: 'You are not alone. A caseworker will read it.', yourCode: 'Your case code',
@@ -81,9 +81,22 @@ const en = {
   tour1: 'It looks like a calculator', tour1Body: 'It really calculates. Anyone who opens it sees only this. Try a sum.',
   tour2: 'Your PIN opens it', tour2Body: 'Practise here: type 250814, then press =\nYour own PIN will be different.', tour2Done: 'That is how you open the app.',
   tour3: 'Emergency alert', tour3Body: 'Press the red button and confirm. This is practice. Nothing is sent.',
-  tourOnline: 'With internet', tourOffline: 'No internet', tourOnlineResult: 'Caseworkers would get your location now.', tourOfflineResult: 'Your messages app would open with the text ready. You press Send.',
+  tourOnline: 'With internet', tourOffline: 'No internet', tourOnlineResult: 'Caseworkers would get your location now.', tourOfflineResult: 'An SMS would go out by itself if you allowed it. If not, your messages app opens and you press Send.',
   tour4: 'You decide what to share', tour4Body: 'Before you give your name, the app says who will see it.', tourAgreed: 'Next you would write your details.', tourCancelled: 'Cancelled. Nothing is sent.',
   tour5: 'Check your case', tour5Body: 'After a report you get a code. Your code and PIN show what is happening. Try it.',
+
+  autoSmsTitle: 'Send the emergency SMS by itself', autoSmsBody: 'Without internet, the app can send your location by SMS as soon as you confirm an emergency. You do not need to open your messages.',
+  autoSmsSeen: 'Someone who looks in the phone settings can see that this app may send SMS. The message may also stay in your sent messages. You can change this later in Settings.',
+  autoSmsAllow: 'Allow', autoSmsSkip: 'No, I will press Send', autoSmsOn: 'Automatic emergency SMS: on', autoSmsOff: 'Automatic emergency SMS: off',
+  autoSmsTurnedOn: 'The emergency SMS will go by itself', autoSmsTurnedOff: 'You will press Send yourself', autoSmsDenied: 'The phone does not allow it. Turn on SMS for this app in the phone settings.',
+  smsSentTitle: 'Your SMS was sent', smsSentBody: 'There was no connection to us, so your location went out by SMS. If you can, move to a place with people. You can also call. Delete the message if someone checks your phone.',
+  confirmSms: 'Send an emergency SMS with your location now?',
+  heardAs: 'I heard this language. If it is wrong, choose the right one.',
+  status: {
+    New: ['Received', 'A caseworker will look at it soon.'], Accepted: ['Accepted', 'A caseworker has taken your case.'],
+    'In progress': ['In progress', 'A caseworker is working on your case.'], Referred: ['Referred', 'Your case was passed to a service that can help.'],
+    Closed: ['Closed', 'This case is closed. You can send a new report at any time.'],
+  } as Record<Status, string[]>,
 };
 
 export type Strings = typeof en;
@@ -140,8 +153,8 @@ const am: Strings = {
 
   callTitle2: 'ደውይ ወይም መልእክት ላኪ', callNote: 'ስምሽን መናገር አያስፈልግም። ጥሪዎችና መልእክቶች በኋላ በዚህ ስልክ ላይ ሊታዩ ይችላሉ።',
   reportTitle: 'ሪፖርት ጻፊ', beforeTitle: 'የግል መረጃሽን ከመጻፍሽ በፊት',
-  before: ['የEECMY-DASSC የጉዳይ ሠራተኛ የጻፍሽውን፣ ስምሽን፣ አድራሻሽንና ስልክ ቁጥርሽን ያያል።', 'የዚህ ሥርዓት አስተዳዳሪዎች ሊያዩት አይችሉም።', 'አሁን መሰረዝ ትችያለሽ። ሪፖርት ላክ እስክትጫኚ ድረስ ምንም አይላክም።'],
-  whatHappened: 'ምን ተፈጠረ?', name: 'ስምሽ', address: 'የምትኖሪበት ቦታ', phone: 'ስልክ ቁጥርሽ',
+  before: ['የEECMY-DASSC የጉዳይ ሠራተኛ የጻፍሽውን፣ አድራሻሽንና ስልክ ቁጥርሽን፣ ስምሽንም ከሰጠሽ ያያል።', 'የዚህ ሥርዓት አስተዳዳሪዎች ሊያዩት አይችሉም።', 'አሁን መሰረዝ ትችያለሽ። ሪፖርት ላክ እስክትጫኚ ድረስ ምንም አይላክም።'],
+  whatHappened: 'ምን ተፈጠረ?', name: 'ስምሽ (ግዴታ አይደለም)', address: 'የምትኖሪበት ቦታ', phone: 'ስልክ ቁጥርሽ',
   safeContact: 'መቼና እንዴት ብናገኝሽ ደህና ነው? (ግዴታ አይደለም)', sendReport: 'ሪፖርት ላክ', required: 'እባክሽ ይህን ሙይ።', badPhone: 'ስልክ ቁጥሩን አረጋግጪ።',
   sendFailed: 'ሪፖርቱ አልተላከም። የጻፍሽው አሁንም እዚህ አለ። እንደገና ሞክሪ።', tooMany: 'ብዙ ጊዜ ተሞክሯል። ትንሽ ጠብቀሽ እንደገና ሞክሪ።',
   receivedTitle: 'ሪፖርትሽ ደርሷል', receivedBody: 'ብቻሽን አይደለሽም። የጉዳይ ሠራተኛ ያነበዋል።', yourCode: 'የጉዳይ ቁጥርሽ',
@@ -169,26 +182,39 @@ const am: Strings = {
   tour1: 'የሂሳብ ማስያ ይመስላል', tour1Body: 'በትክክል ያሰላል። የሚከፍተው ሰው ይህን ብቻ ያያል። ሞክሪው።',
   tour2: 'ፒንሽ ይከፍተዋል', tour2Body: 'እዚህ ተለማመጂ፦ 250814 ጻፊና = ን ተጫኚ።\nየአንቺ ፒን የተለየ ይሆናል።', tour2Done: 'መተግበሪያው የሚከፈተው እንደዚህ ነው።',
   tour3: 'የአደጋ ጊዜ ጥሪ', tour3Body: 'ቀዩን ቁልፍ ተጫኚና አረጋግጪ። ይህ ልምምድ ነው። ምንም አይላክም።',
-  tourOnline: 'ኢንተርኔት ሲኖር', tourOffline: 'ኢንተርኔት ሳይኖር', tourOnlineResult: 'የጉዳይ ሠራተኞች ያለሽበትን ቦታ አሁን ያገኙ ነበር።', tourOfflineResult: 'የመልእክት መተግበሪያሽ ጽሑፉ ተዘጋጅቶ ይከፈት ነበር። ላክ የምትጫኚው አንቺ ነሽ።',
+  tourOnline: 'ኢንተርኔት ሲኖር', tourOffline: 'ኢንተርኔት ሳይኖር', tourOnlineResult: 'የጉዳይ ሠራተኞች ያለሽበትን ቦታ አሁን ያገኙ ነበር።', tourOfflineResult: 'ከፈቀድሽ SMS በራሱ ይላክ ነበር። ካልሆነ የመልእክት መተግበሪያሽ ይከፈትና ላክ የሚለውን ትጫኚያለሽ።',
   tour4: 'ምን እንደምታጋሪ አንቺ ትወስኛለሽ', tour4Body: 'ስምሽን ከመስጠትሽ በፊት ማን እንደሚያየው ይነግርሻል።', tourAgreed: 'ቀጥሎ ዝርዝርሽን ትጽፊ ነበር።', tourCancelled: 'ተሰርዟል። ምንም አልተላከም።',
   tour5: 'ጉዳይሽን ተከታተዪ', tour5Body: 'ከሪፖርት በኋላ የጉዳይ ቁጥር ታገኛለሽ። በቁጥሩና በፒንሽ የት እንደደረሰ ታያለሽ። ሞክሪው።',
-};
 
-/** Sidama speakers get Amharic buttons until a native speaker supplies a Sidama set (see README). */
-export const stringsFor = (language: Language): Strings => (language === 'en' ? en : am);
-
-export const LANGUAGES: [Language, string][] = [['am', 'አማርኛ'], ['sid', 'Sidaamu Afoo'], ['en', 'English']];
-
-const STATUS: Record<'en' | 'am', Record<Status, [string, string]>> = {
-  en: {
-    New: ['Received', 'A caseworker will look at it soon.'], Accepted: ['Accepted', 'A caseworker has taken your case.'],
-    'In progress': ['In progress', 'A caseworker is working on your case.'], Referred: ['Referred', 'Your case was passed to a service that can help.'],
-    Closed: ['Closed', 'This case is closed. You can send a new report at any time.'],
-  },
-  am: {
+  autoSmsTitle: 'የአደጋ ጊዜ SMS በራሱ ይላክ', autoSmsBody: 'ኢንተርኔት ከሌለ የአደጋ ጊዜ ጥሪን እንዳረጋገጥሽ መተግበሪያው ያለሽበትን ቦታ በSMS ሊልክ ይችላል። መልእክትሽን መክፈት አያስፈልግሽም።',
+  autoSmsSeen: 'የስልኩን ቅንብሮች የሚያይ ሰው ይህ መተግበሪያ SMS መላክ እንደሚችል ሊያይ ይችላል። መልእክቱም በተላኩ መልእክቶች ውስጥ ሊቀር ይችላል። በኋላ በቅንብሮች ውስጥ መቀየር ትችያለሽ።',
+  autoSmsAllow: 'ፍቀጂ', autoSmsSkip: 'አይ፣ ላክ የሚለውን ራሴ እጫናለሁ', autoSmsOn: 'በራሱ የሚላክ የአደጋ ጊዜ SMS፦ በርቷል', autoSmsOff: 'በራሱ የሚላክ የአደጋ ጊዜ SMS፦ ጠፍቷል',
+  autoSmsTurnedOn: 'የአደጋ ጊዜ SMS በራሱ ይላካል', autoSmsTurnedOff: 'ላክ የሚለውን ራስሽ ትጫኛለሽ', autoSmsDenied: 'ስልኩ አልፈቀደም። በስልኩ ቅንብሮች ውስጥ ለዚህ መተግበሪያ SMS ፍቀጂ።',
+  smsSentTitle: 'SMS ተልኳል', smsSentBody: 'ከእኛ ጋር ግንኙነት ስላልነበረ ያለሽበት ቦታ በSMS ተልኳል። ከቻልሽ ሰዎች ወዳሉበት ቦታ ሂጂ። መደወልም ትችያለሽ። ስልክሽን የሚያይ ሰው ካለ መልእክቱን አጥፊው።',
+  confirmSms: 'ያለሽበትን ቦታ የያዘ የአደጋ ጊዜ SMS አሁን ይላክ?',
+  heardAs: 'የሰማሁት በዚህ ቋንቋ ነው። ስህተት ከሆነ ትክክለኛውን ምረጪ።',
+  status: {
     New: ['ደርሷል', 'የጉዳይ ሠራተኛ በቅርቡ ያየዋል።'], Accepted: ['ተቀባይነት አግኝቷል', 'የጉዳይ ሠራተኛ ጉዳይሽን ተቀብሏል።'],
     'In progress': ['በሂደት ላይ', 'የጉዳይ ሠራተኛ በጉዳይሽ ላይ እየሠራ ነው።'], Referred: ['ተላልፏል', 'ጉዳይሽ ሊረዳሽ ወደሚችል አገልግሎት ተላልፏል።'],
     Closed: ['ተዘግቷል', 'ይህ ጉዳይ ተዘግቷል። በማንኛውም ጊዜ አዲስ ሪፖርት መላክ ትችያለሽ።'],
   },
 };
-export const statusText = (status: Status, language: Language) => STATUS[language === 'en' ? 'en' : 'am'][status];
+
+/** 'status.New.0' for the first text of status.New: how the server names each text. */
+export function flatten(value: unknown, path = ''): Record<string, string> {
+  if (typeof value === 'string') return { [path]: value };
+  return Object.assign({}, ...Object.entries(value as object).map(([k, v]) => flatten(v, path ? `${path}.${k}` : k)));
+}
+
+function overlay<T>(value: T, texts: Record<string, string>, path = ''): T {
+  if (typeof value === 'string') return (texts[path] ?? value) as T;
+  const entries = Object.entries(value as object).map(([k, v]) => [k, overlay(v, texts, path ? `${path}.${k}` : k)]);
+  return (Array.isArray(value) ? entries.map(([, v]) => v) : Object.fromEntries(entries)) as T;
+}
+
+/** Sidama texts come from the server and are saved on the phone. A missing one stays Amharic. */
+export const stringsFor = (language: Language, sidama: Record<string, string> = {}): Strings =>
+  language === 'en' ? en : language === 'sid' ? overlay(am, sidama) : am;
+
+export const LANGUAGES: [Language, string][] = [['am', 'አማርኛ'], ['sid', 'Sidaamu Afoo'], ['en', 'English']];
+export const SOURCES = { am, en };

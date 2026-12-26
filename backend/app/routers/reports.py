@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..deps import Db, limiter
-from ..models import Contact, Faq, Organization, Report
+from ..models import Contact, Faq, Organization, Report, UiText
 from ..realtime import hub
 from ..schemas import (
     CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, PublicContact, PublicFaq,
@@ -45,16 +45,29 @@ async def contacts(request: Request, db: Db) -> list[PublicContact]:
 @router.get("/faqs")
 @limiter.limit("60/minute")
 async def faqs(request: Request, db: Db, language: Language = "am") -> list[PublicFaq]:
-    rows = await db.scalars(
-        select(Faq).where(Faq.is_active, Faq.language == language).order_by(Faq.question))
+    async def written_in(code: str) -> list[Faq]:
+        return list(await db.scalars(
+            select(Faq).where(Faq.is_active, Faq.language == code).order_by(Faq.question)))
+
+    rows = await written_in(language)
+    if not rows and language == "sid":
+        rows = await written_in("am")
     return [PublicFaq.model_validate(r) for r in rows]
+
+
+@router.get("/texts")
+@limiter.limit("60/minute")
+async def app_texts(request: Request, db: Db, language: Language = "sid") -> dict[str, str]:
+    """The app's buttons and messages in Sidama. Anything missing stays Amharic in the app."""
+    rows = await db.scalars(select(UiText).where(UiText.language == language))
+    return {r.key: r.text for r in rows}
 
 
 @router.post("", status_code=201)
 @limiter.limit("20/hour")
 async def submit(request: Request, body: ReportIn, db: Db) -> CaseCodeOut:
     report = Report(
-        details_enc=encrypt(body.details), name_enc=encrypt(body.name),
+        details_enc=encrypt(body.details), name_enc=encrypt(body.name or None),
         address_enc=encrypt(body.address), phone_enc=encrypt(body.phone),
         contact_note_enc=encrypt(body.contact_note or None),
         pin_hash=hash_pin(body.pin), language=body.language, client_ref=body.client_ref,

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Contacts } from "@/components/contacts";
 import { Field, FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
+import { SidamaTexts } from "@/components/sidama-texts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -150,12 +151,13 @@ export default function SettingsPage() {
     <>
       <PageTitle title="Settings" />
       <Tabs defaultValue="system">
-        <TabsList><TabsTrigger value="system">System</TabsTrigger><TabsTrigger value="contacts">Contacts</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="system">System</TabsTrigger><TabsTrigger value="contacts">Contacts</TabsTrigger><TabsTrigger value="sidama">Sidama</TabsTrigger></TabsList>
         <TabsContent value="system" className="mt-4">
           <FormError text={error} />
           {data ? <SettingsForm saved={data} onSaved={(s) => { setBrand(s); reload(); }} /> : !error && <Skeleton className="h-64" />}
         </TabsContent>
         <TabsContent value="contacts" className="mt-4"><Contacts /></TabsContent>
+        <TabsContent value="sidama" className="mt-4"><SidamaTexts /></TabsContent>
       </Tabs>
     </>
   );

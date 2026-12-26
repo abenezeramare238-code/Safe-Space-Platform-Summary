@@ -4,6 +4,7 @@ import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
 import { Body, Bullets, Button, Card, Choices, Note, Problem, Screen, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { canAutoSms } from '@/lib/auto-sms';
 import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
 import * as store from '@/lib/store';
@@ -13,7 +14,7 @@ import { useTheme } from '@/lib/theme';
 type View = 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes' | 'look';
 
 export default function Settings() {
-  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook } = useApp();
+  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, setAutoSms } = useApp();
   const { appearance, setAppearance } = useTheme();
   const [draft, setDraft] = useState(look);
   const [view, setView] = useState<View>('list');
@@ -46,6 +47,11 @@ export default function Settings() {
     go('list');
     setDone(t.lookSaved);
     await setLook(draft).catch(() => undefined);
+  }
+
+  async function onAutoSms() {
+    const on = await setAutoSms(!autoSms);
+    setDone(on ? t.autoSmsTurnedOn : autoSms ? t.autoSmsTurnedOff : t.autoSmsDenied);
   }
 
   let cover;
@@ -94,6 +100,12 @@ export default function Settings() {
         <Button icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
         {cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
         <Button icon="palette-outline" label={t.lookSetting} onPress={() => { setDraft(look); go('look'); }} />
+        {canAutoSms && (
+          <>
+            <Button kind="soft" icon={autoSms ? 'message-check-outline' : 'message-off-outline'} label={autoSms ? t.autoSmsOn : t.autoSmsOff} onPress={onAutoSms} />
+            <Note>{t.autoSmsSeen}</Note>
+          </>
+        )}
         <Button kind="soft" icon="chat-remove-outline" label={t.clearChat} onPress={() => go('chat')} />
         {cases.length > 0 && <Button kind="soft" icon="folder-remove-outline" label={t.clearCodes} onPress={() => go('codes')} />}
       </Card>

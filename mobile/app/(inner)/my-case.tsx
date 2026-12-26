@@ -3,14 +3,13 @@ import { OfflineCard, useEmergency } from '@/components/help';
 import { Body, Button, Card, Field, Note, Problem, Screen, Title, useTop } from '@/components/ui';
 import { api, ApiError, type CaseStatus } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
-import { statusText } from '@/lib/strings';
 import { useTheme } from '@/lib/theme';
 
 /** The answer is shown above the form, so bring it into view. */
 function ShowTop({ when }: { when: unknown }) { useTop(when); return null; }
 
 export default function MyCase() {
-  const { t, language, cases } = useApp();
+  const { t, cases } = useApp();
   const { color } = useTheme();
   const emergency = useEmergency();
   const [code, setCode] = useState('');
@@ -34,8 +33,8 @@ export default function MyCase() {
       {found && (
         <Card tone="soft">
           <Note style={{ color: color.onFoam }}>{found.case_code}</Note>
-          <Title>{statusText(found.status, language)[0]}</Title>
-          <Body>{statusText(found.status, language)[1]}</Body>
+          <Title>{t.status[found.status][0]}</Title>
+          <Body>{t.status[found.status][1]}</Body>
           <Note style={{ color: color.onFoam }}>{t.updated}: {new Date(found.updated_at).toLocaleDateString()}</Note>
         </Card>
       )}

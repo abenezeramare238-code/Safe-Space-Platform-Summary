@@ -25,8 +25,10 @@ export default function GuidedReport() {
     let current = true;
     void (async () => {
       try {
-        const history = toHistory(await store.read<Message[]>('chat', []), 40);
-        const result = await api.draft(language, history);
+        const chat = await store.read<Message[]>('chat', []);
+        // The summary is in the language she spoke or wrote in.
+        const used = chat.findLast((m) => m.role === 'user' && m.modelText)?.language ?? language;
+        const result = await api.draft(used, toHistory(chat, 40));
         if (current) { setDraft(result); setSummary(result.summary); }
       } catch (e) {
         if (current) setFailed(e instanceof ApiError && e.status !== 0 ? 'other' : 'offline');
@@ -54,7 +56,7 @@ export default function GuidedReport() {
           <Card>
             <Title>{t.understandTitle}</Title>
             <Body>{draft.explanation}</Body>
-            {language !== 'am' && draft.reply_language === 'am' && <Note>{t.amharicOnly}</Note>}
+            
             <Note>{t.notJudgment}</Note>
           </Card>
           <Body style={{ fontWeight: '700' }}>{t.askReport}</Body>
@@ -71,7 +73,7 @@ export default function GuidedReport() {
           <Button kind="soft" label={t.cancel} onPress={leave} />
         </>
       )}
-      {draft && step === 'details' && <ReportForm details={summary} onCancel={leave} onSms={emergency.smsOnly} />}
+      {draft && step === 'details' && <ReportForm details={summary} language={draft.reply_language} onCancel={leave} onSms={emergency.smsOnly} />}
     </Screen>
   );
 }

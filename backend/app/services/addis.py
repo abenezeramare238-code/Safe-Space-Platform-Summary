@@ -13,6 +13,7 @@ The API key never leaves this process. Nothing here logs message content.
 
 import asyncio
 import base64
+import json
 import logging
 import re
 import time
@@ -147,6 +148,22 @@ class AddisClient:
         if not isinstance(text, str) or not text.strip():
             raise AddisError("empty_reply")
         return text.strip()
+
+    async def choose(self, prompt: str, audio: bytes, content_type: str) -> str:
+        """Ask the chat model one question about a recording. It cannot open WebM, so then it only reads."""
+        body = {"prompt": prompt, "target_language": "am",
+                "generation_config": {"temperature": 0, "maxOutputTokens": 200}}
+        if content_type != "audio/webm":
+            name, kind = AUDIO_FILES.get(content_type, M4A)
+            try:
+                data = await self._request(
+                    "POST", "/api/v1/chat_generate", data={"request_data": json.dumps(body)},
+                    files={"chat_audio_input": (name, audio, kind)})
+                return str(data.get("response_text") or "")
+            except AddisError as exc:
+                log.warning("Language check without the recording: %s", exc.code)
+        data = await self._patient("POST", "/api/v1/chat_generate", json=body)
+        return str(data.get("response_text") or "")
 
     async def translate(self, text: str, source: str, target: str) -> str:
         out = []

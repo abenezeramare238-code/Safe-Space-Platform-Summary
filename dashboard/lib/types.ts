@@ -63,3 +63,5 @@ export interface Analytics {
   median_emergency_response_minutes: number | null; emergencies_answered_in_5_minutes_percent: number | null;
   median_first_action_hours: number | null; closed_or_referred_percent: number | null;
 }
+export interface AppText { key: string; amharic: string; english: string; text: string | null; checked: boolean }
+export interface AppTexts { working: boolean; rows: AppText[] }

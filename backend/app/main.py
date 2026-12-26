@@ -12,6 +12,7 @@ from .config import get_settings
 from .db import SessionLocal, engine
 from .deps import limiter
 from .routers import admin, ai, auth, partner, reports, ws
+from .services import translations
 from .services.addis import AddisClient
 
 logging.basicConfig(level=logging.INFO)
@@ -24,7 +25,9 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.addis = AddisClient()
+    translations.start(app.state.addis)
     yield
+    translations.stop()
     await app.state.addis.close()
     await engine.dispose()
 
