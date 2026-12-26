@@ -4,7 +4,6 @@ import { CalculatorFace } from '@/components/calculator-face';
 import { Body, Bullets, Button, Card, Choices, Note, Title, useTop } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { EMPTY, possiblePin, press, type Key } from '@/lib/calculator';
-import { statusText } from '@/lib/strings';
 import { useLayout, useTheme } from '@/lib/theme';
 
 const PRACTICE = '250814';
@@ -30,7 +29,7 @@ function PracticeCalculator({ onPin }: { onPin?: () => void }) {
 
 /** Practice only. Nothing here sends, saves or unlocks anything. */
 export function Tutorial({ onDone }: { onDone: () => void }) {
-  const { t, language } = useApp();
+  const { t } = useApp();
   const { color } = useTheme();
   const [step, setStep] = useState(0);
   const [opened, setOpened] = useState(false);
@@ -69,7 +68,7 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
       <Card>
         <Note>{t.caseCode}</Note><Title>HW-DEMO</Title>
         {checked
-          ? <><Body style={{ fontWeight: '700' }}>{statusText('In progress', language)[0]}</Body><Body>{statusText('In progress', language)[1]}</Body></>
+          ? <><Body style={{ fontWeight: '700' }}>{t.status['In progress'][0]}</Body><Body>{t.status['In progress'][1]}</Body></>
           : <Button icon="magnify" label={t.check} onPress={() => setChecked(true)} />}
       </Card>
     )],

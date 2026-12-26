@@ -4,6 +4,7 @@ import * as Network from 'expo-network';
 import * as SMS from 'expo-sms';
 import { Linking, Platform } from 'react-native';
 import { api, type Contact } from './api';
+import { autoSend } from './auto-sms';
 import { emergencySms, type Place } from './sms';
 
 const within = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
@@ -27,13 +28,17 @@ export async function findPlace(): Promise<Place | null> {
 
 export type Outcome =
   | { kind: 'sent'; caseCode: string }
+  /** The phone sent the SMS by itself. */
+  | { kind: 'smsSent' }
   /** The message app was opened; only she can press Send. */
   | { kind: 'sms' }
   /** No SMS is possible on this phone, or no number has been saved yet. */
   | { kind: 'call' };
 
+const smsNumbers = (contacts: Contact[]) => contacts.filter((c) => c.is_emergency_sms && c.phone).map((c) => c.phone!);
+
 export async function openSms(contacts: Contact[], place: Place | null): Promise<Outcome> {
-  const numbers = contacts.filter((c) => c.is_emergency_sms && c.phone).map((c) => c.phone!);
+  const numbers = smsNumbers(contacts);
   if (!numbers.length) return { kind: 'call' };
   const text = emergencySms(place);
   try {
@@ -45,7 +50,14 @@ export async function openSms(contacts: Contact[], place: Place | null): Promise
   }
 }
 
-export async function sendEmergency(contacts: Contact[], pin: string | null): Promise<Outcome> {
+/** By itself if she allowed it and it works, otherwise with the messages app. */
+export async function sendSms(contacts: Contact[], place: Place | null, automatic: boolean): Promise<Outcome> {
+  const numbers = smsNumbers(contacts);
+  if (automatic && numbers.length && (await autoSend(numbers, emergencySms(place)))) return { kind: 'smsSent' };
+  return openSms(contacts, place);
+}
+
+export async function sendEmergency(contacts: Contact[], pin: string | null, automatic: boolean): Promise<Outcome> {
   const client_ref = Crypto.randomUUID();
   const [place, network] = await Promise.all([findPlace(), Network.getNetworkStateAsync().catch(() => null)]);
   if (network?.isConnected !== false) {
@@ -60,5 +72,5 @@ export async function sendEmergency(contacts: Contact[], pin: string | null): Pr
       } catch { /* fall through to the next try, then to SMS */ }
     }
   }
-  return openSms(contacts, place);
+  return sendSms(contacts, place, automatic);
 }

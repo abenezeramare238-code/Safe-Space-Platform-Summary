@@ -198,12 +198,12 @@ export default function CasePage() {
               </CardContent>
             </Card>
           )}
-          {item.name && (
+          {item.phone && (
             <Card>
               <CardHeader><CardTitle>Person</CardTitle></CardHeader>
               <CardContent>
                 <dl className="grid gap-4 text-sm sm:grid-cols-3">
-                  <Info label="Name">{item.name}</Info>
+                  <Info label="Name">{item.name ?? "Not given"}</Info>
                   <Info label="Phone"><a className="underline underline-offset-4" href={`tel:${item.phone?.replace(/[^+\d]/g, "")}`}>{item.phone}</a></Info>
                   <Info label="Address">{item.address}</Info>
                 </dl>

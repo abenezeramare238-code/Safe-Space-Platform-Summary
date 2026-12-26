@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from ..deps import Db, limiter
 from ..schemas import ChatIn, ChatOut, DraftIn, DraftOut, Language, SpeechIn, TranscriptOut
-from ..services import advisor
+from ..services import advisor, listening
 from ..services.addis import AddisClient, AddisError
 from ..services.knowledge import get_retriever
 from ..services import settings as system_settings
@@ -59,7 +59,9 @@ async def report_draft(request: Request, body: DraftIn, db: Db) -> DraftOut:
 @router.post("/transcribe")
 @limiter.limit("20/minute;200/day")
 async def transcribe(request: Request, language: Language, db: Db) -> TranscriptOut:
-    """Raw audio in the request body. It is held in memory only, never written to disk."""
+    """Finds out by itself which language she speaks; `language` only settles a doubt.
+
+    Raw audio in the request body. It is held in memory only, never written to disk."""
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if content_type not in AUDIO_TYPES:
         raise HTTPException(415, "unsupported_audio_type")
@@ -73,8 +75,8 @@ async def transcribe(request: Request, language: Language, db: Db) -> Transcript
                 raise HTTPException(413, "recording_too_long")
         if not audio:
             raise HTTPException(422, "empty_recording")
-        return TranscriptOut(
-            text=await _client(request).transcribe(bytes(audio), language, content_type))
+        return TranscriptOut(**await listening.listen(
+            _client(request), bytes(audio), language, content_type))
     except AddisError as exc:
         if exc.code == "nothing_heard":
             raise HTTPException(422, "nothing_heard") from exc

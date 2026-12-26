@@ -2,8 +2,9 @@ import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorFace, useTone } from '@/components/calculator-face';
+import { SafeArea } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { labelOf } from '@/lib/looks';
 import { EMPTY, possiblePin, press, type Key } from '@/lib/calculator';
@@ -36,11 +37,11 @@ export default function Calculator() {
   if (!ready) return <Redirect href="/welcome" />;
 
   return (
-    <SafeAreaView style={{ flex: 1, alignItems: 'center', backgroundColor: tone.page }}>
+    <SafeArea style={{ alignItems: 'center', backgroundColor: tone.page }}>
       <StatusBar style={system === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: width > height ? 720 : 520 }}>
         <CalculatorFace name={labelOf(look)} state={state} onKey={onKey} height={height - inset.top - inset.bottom} />
       </View>
-    </SafeAreaView>
+    </SafeArea>
   );
 }

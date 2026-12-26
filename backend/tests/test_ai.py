@@ -20,6 +20,7 @@ class FakeAddis:
         self.busy = 0
         self.slow = 0
         self.heard = " ሰላም "
+        self.judge = "A"
         self.clip = {"audio_url": "https://files.test/a.mp3"}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -39,7 +40,9 @@ class FakeAddis:
                 raise httpx.ReadTimeout("slow")
             return httpx.Response(self.fail[path], json={"status": "error", "error": {"code": "x"}})
         if path.endswith("chat_generate"):
-            return httpx.Response(200, json={"response_text": self.reply, "finish_reason": "stop"})
+            judging = "raw" in body or "written down three times" in body["prompt"]
+            return httpx.Response(200, json={
+                "response_text": self.judge if judging else self.reply, "finish_reason": "stop"})
         if path.endswith("translate"):
             return httpx.Response(200, json={"status": "success", "data": {
                 "translation": f"<{body['target_language']}>{body['text']}"}})
@@ -49,7 +52,8 @@ class FakeAddis:
                 return httpx.Response(422, json={"status": "error", "error": {"code": "INVALID_REQUEST"}})
             if self.slow:
                 return httpx.Response(202, json={"data": {"status": "processing", "request_id": body["q"]["request_id"]}})
-            return httpx.Response(200, json={"status": "success", "data": {"text": self.heard, "usage": {"settled": True}}})
+            heard = self.heard if isinstance(self.heard, str) else self.heard[body["q"]["language"]]
+            return httpx.Response(200, json={"status": "success", "data": {"text": heard, "usage": {"settled": True}}})
         if "/scribe/requests/" in path:
             self.slow -= 1
             if self.slow > 0:
@@ -124,8 +128,8 @@ async def test_transcription_keeps_nothing(world, anon, addis, tmp_path, monkeyp
     audio = b"\x00" * 3_000_000
     response = await anon.post("/ai/transcribe", params={"language": "sid"}, content=audio,
                                headers={"Content-Type": "audio/m4a"})
-    assert response.json() == {"text": "ሰላም"}
-    query = addis.calls[0][2]["q"]
+    assert response.json()["text"] == "ሰላም"
+    query = next(c[2]["q"] for c in addis.calls if c[2].get("q", {}).get("language") == "sid")
     assert query.pop("request_id")
     assert query == {"backend": "turbo", "chunk": "1120ms", "language": "sid", "stream": "false"}
     assert b"audio/mp4" in addis.calls[0][2]["raw"], "the type name that Addis AI lists for m4a"
@@ -231,11 +235,43 @@ async def _hear(anon):
                            headers={"Content-Type": "audio/m4a"})
 
 
+HEARD = {"am": "ባለቤቴ መታኝ", "sid": "sidama words", "en": "my husband"}
+
+
+@pytest.mark.parametrize("answer, language", [("A", "am"), ("B", "sid"), ("The answer is C.", "en"),
+                                              ("I cannot tell", "am"), ("D", "am")])
+async def test_the_spoken_language_is_found(world, anon, addis, answer, language):
+    addis.heard, addis.judge = HEARD, answer
+    result = (await _hear(anon)).json()
+    assert (result["language"], result["text"]) == (language, HEARD[language])
+    assert result["others"] == {k: v for k, v in HEARD.items() if k != language}
+
+
+async def test_language_check_can_fail_and_silence_in_two_languages_needs_none(world, anon, addis):
+    addis.heard, addis.fail["/api/v1/chat_generate"] = HEARD, 500
+    assert (await _hear(anon)).json()["language"] == "am"
+    addis.calls.clear()
+    addis.heard = {"am": "", "sid": "sidama words", "en": " "}
+    result = (await _hear(anon)).json()
+    assert (result["language"], result["others"]) == ("sid", {})
+    assert not [c for c in addis.calls if c[1].endswith("chat_generate")]
+
+
+async def test_browser_recordings_are_judged_from_the_text_alone(world, anon, addis):
+    addis.heard, addis.judge = HEARD, "C"
+    response = await anon.post("/ai/transcribe", params={"language": "am"}, content=b"x",
+                               headers={"Content-Type": "audio/webm"})
+    assert response.json()["language"] == "en"
+    judged = [c[2] for c in addis.calls if c[1].endswith("chat_generate")]
+    assert len(judged) == 1 and "raw" not in judged[0] and all(t in judged[0]["prompt"] for t in HEARD.values())
+
+
 async def test_slow_transcription_is_waited_for(world, anon, addis):
     addis.slow = 3
-    assert (await _hear(anon)).json() == {"text": "ሰላም"}
+    assert (await _hear(anon)).json()["text"] == "ሰላም"
     asked = {c[1].split("/")[-1] for c in addis.calls if "/requests/" in c[1]}
-    assert asked == {addis.calls[0][2]["q"]["request_id"]}
+    sent = {c[2]["q"]["request_id"] for c in addis.calls if c[1].endswith("transcribe")}
+    assert asked == sent and len(sent) == 3
 
 
 async def test_silence_is_not_an_outage(world, anon, addis):

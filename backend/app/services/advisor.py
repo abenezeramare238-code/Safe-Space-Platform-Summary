@@ -140,7 +140,7 @@ async def chat(
     db: AsyncSession, client: AddisClient, retriever: Retriever,
     message: str, language: str, history: list[dict],
 ) -> dict:
-    model_text = await client.translate(message, "sid", "am") if language == "sid" else message
+    model_text = await _for_model(client, message) if language == "sid" else message
     passages = await retriever.retrieve(db, model_text, language)
     # Do not hold a database connection while waiting on the AI.
     await db.close()
@@ -164,6 +164,14 @@ async def chat(
         "show_emergency": "DANGER" in markers or looks_dangerous(message, model_text),
         "offer_report": "REPORT" in markers and verdict != "off_topic",
     }
+
+
+async def _for_model(client: AddisClient, sidama: str) -> str:
+    """The model reads Amharic and English. If one translation fails, the other may work."""
+    try:
+        return await client.translate(sidama, "sid", "am")
+    except AddisError:
+        return await client.translate(sidama, "sid", "en")
 
 
 async def _fixed(client: AddisClient, text: dict[str, str], language: str) -> tuple[str, str, str]:

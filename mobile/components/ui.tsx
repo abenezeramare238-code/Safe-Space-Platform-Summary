@@ -6,7 +6,7 @@ import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText,
   TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavBar } from '@/components/nav-bar';
 import { useApp } from '@/lib/app-state';
 import { ease, lift, radius, themed, useLayout, useTheme, type Touch } from '@/lib/theme';
@@ -176,6 +176,16 @@ export function useTop(step: unknown) {
 }
 
 /** Page frame. `cover` replaces the page but leaves Exit in reach. `nav={false}` hides the menu while she writes, so a slip cannot lose her words. */
+/** Plain padding. The library's own SafeAreaView measures itself again on every frame, which can shake a page. */
+export function SafeArea({ style, children }: { style?: ViewStyle; children: ReactNode }) {
+  const { top, right, bottom, left } = useSafeAreaInsets();
+  return (
+    <View style={[{ flex: 1, paddingTop: top, paddingRight: right, paddingBottom: bottom, paddingLeft: left }, style]}>
+      {children}
+    </View>
+  );
+}
+
 export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true }: {
   title?: string; back?: boolean; children: ReactNode; cover?: ReactNode; footer?: ReactNode; scroll?: boolean; nav?: boolean;
 }) {
@@ -187,11 +197,13 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
   const heading = title ? <Title>{title}</Title> : null;
   return (
     <Backdrop>
-      <SafeAreaView style={{ flex: 1, flexDirection: rail ? 'row' : 'column' }}>
+      <SafeArea style={{ flexDirection: rail ? 'row' : 'column' }}>
         {rail && menu}
         <View style={{ flex: 1 }}>
           <TopBar back={back} />
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          {/* Only while the keyboard is open. On Android it otherwise keeps the last keyboard position,
+              and a page without the menu would grow and shrink forever. */}
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={!typing ? undefined : Platform.OS === 'ios' ? 'padding' : 'height'}>
             {cover ? <ScrollView contentContainerStyle={styles.cover} keyboardShouldPersistTaps="handled">{cover}</ScrollView> : (
               <Scroller.Provider value={page}>
                 {scroll
@@ -203,7 +215,7 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
           </KeyboardAvoidingView>
           {!rail && !typing && menu}
         </View>
-      </SafeAreaView>
+      </SafeArea>
     </Backdrop>
   );
 }

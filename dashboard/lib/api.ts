@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   acknowledge_the_alert_first: "Respond to the emergency alert first.",
   not_a_coworker: "That person is no longer available. Choose someone else.",
   status_unchanged: "The case already has this status.",
+  advisor_not_set_up: "Add ADDIS_API_KEY to the server’s .env file first.",
   case_not_found: "This case does not exist or belongs to another organization.",
 };
 

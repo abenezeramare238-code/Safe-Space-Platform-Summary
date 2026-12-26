@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { api, type AppSettings, type Contact, type Faq, type Language } from './api';
 import { removeLeftovers, stopAll } from './audio';
+import { askForSms } from './auto-sms';
 import { applyLook, DEFAULT_LOOK, type Look } from './looks';
 import * as store from './store';
 import { stringsFor, type Strings } from './strings';
 
-interface Choices { language: Language; look: Look }
-interface Remote { settings: AppSettings; faqs: Faq[]; faqLanguage: Language | null }
+interface Choices { language: Language; look: Look; autoSms: boolean }
+interface Remote { settings: AppSettings; faqs: Faq[]; faqLanguage: Language | null; sidama?: Record<string, string> }
 
 /** Used until the phone has been online once. */
 const OFFLINE_START: Remote = {
@@ -28,11 +29,15 @@ interface AppValue {
   settings: AppSettings;
   faqs: Faq[];
   look: Look;
+  /** She let the app send the emergency SMS by itself */
+  autoSms: boolean;
   unlocked: boolean;
   /** The PIN, in memory only while unlocked. New reports are locked with it. */
   pin: string | null;
   setLanguage: (language: Language) => void;
   setLook: (look: Look) => Promise<void>;
+  /** Asks the phone for permission when turned on. Returns whether it is on now. */
+  setAutoSms: (on: boolean) => Promise<boolean>;
   completeSetup: (pin: string) => Promise<void>;
   tryUnlock: (pin: string) => Promise<boolean>;
   changePin: (pin: string) => Promise<void>;
@@ -54,23 +59,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [cases, setCases] = useState<SavedCase[]>([]);
   const [look, setLookState] = useState<Look>(DEFAULT_LOOK);
+  const [autoSms, setAutoSmsState] = useState(false);
   const [remote, setRemote] = useState<Remote>(OFFLINE_START);
   const [pin, setPin] = useState<string | null>(null);
   const promptOpen = useRef(false);
 
   const sync = useCallback(async () => {
-    const [contactList, settings, faqs] = await Promise.all([
+    const [contactList, settings, faqs, sidama] = await Promise.all([
       api.contacts().catch(() => null), api.settings().catch(() => null), api.faqs(language).catch(() => null),
+      language === 'sid' ? api.sidama().catch(() => null) : null,
     ]);
     // An empty list is ignored, so a server mistake cannot wipe the numbers she needs offline.
     if (contactList?.length) {
       setContacts(contactList);
       void store.write('contacts', contactList).catch(() => undefined);
     }
-    if (settings || faqs) {
+    if (settings || faqs || sidama) {
       setRemote((old) => {
         const next: Remote = {
           settings: settings ?? old.settings, faqs: faqs ?? old.faqs, faqLanguage: faqs ? language : old.faqLanguage,
+          sidama: sidama && Object.keys(sidama).length ? sidama : old.sidama,
         };
         void store.write('remote', next).catch(() => undefined);
         return next;
@@ -91,6 +99,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
         setLanguageState(choices.language ?? 'am');
         setLookState(choices.look ?? DEFAULT_LOOK);
+        setAutoSmsState(choices.autoSms ?? false);
         setRemote(savedRemote);
         setContacts(savedContacts);
         setCases(savedCases);
@@ -99,8 +108,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  // Runs once the app is set up, and again when she changes the language.
-  useEffect(() => { if (ready) void sync(); }, [ready, sync]);
+  // Also before set-up, so that the first pages can already be in Sidama. Nothing is saved until then.
+  useEffect(() => { if (ready !== null) void sync(); }, [ready, sync]);
 
   const lock = useCallback(() => {
     void stopAll();
@@ -122,22 +131,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = useCallback((next: Language) => {
     setLanguageState(next);
-    void store.write('settings', { language: next, look });
-  }, [look]);
+    void store.write('settings', { language: next, look, autoSms });
+  }, [look, autoSms]);
 
   const setLook = useCallback(async (next: Look) => {
     setLookState(next);
     if (!ready) return; // During first set-up it is applied at the end.
-    await store.write('settings', { language, look: next });
+    await store.write('settings', { language, look: next, autoSms });
     await applyLook(next);
-  }, [language, ready]);
+  }, [language, ready, autoSms]);
 
   const completeSetup = useCallback(async (next: string) => {
     await store.finishSetup(next);
-    await store.write('settings', { language, look });
+    await store.write('settings', { language, look, autoSms });
     setReady(true);
     await applyLook(look).catch(() => undefined);
-  }, [language, look]);
+  }, [language, look, autoSms]);
 
   const tryUnlock = useCallback(async (attempt: string) => {
     if (!(await store.checkPin(attempt))) return false;
@@ -150,6 +159,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPin(next);
   }, []);
 
+  const setAutoSms = useCallback(async (on: boolean) => {
+    const now = on && (await withoutLocking(askForSms));
+    setAutoSmsState(now);
+    if (ready) await store.write('settings', { language, look, autoSms: now });
+    return now;
+  }, [language, look, ready, withoutLocking]);
+
   const addCase = useCallback((code: string) => {
     setCases((old) => {
       const next = [{ code, at: new Date().toISOString() }, ...old.filter((c) => c.code !== code)].slice(0, 20);
@@ -161,11 +177,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const forgetCases = useCallback(async () => { setCases([]); await store.erase('cases'); }, []);
 
   const value = useMemo<AppValue>(() => ({
-    ready, language, t: stringsFor(language), contacts, cases, settings: remote.settings,
+    ready, language, t: stringsFor(language, remote.sidama), contacts, cases, settings: remote.settings,
     // Never show questions in a language she has just switched away from.
-    faqs: remote.faqLanguage === language ? remote.faqs : [], look, unlocked: pin !== null, pin, setLanguage, setLook,
+    faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
     completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, forgetCases, sync,
-  }), [ready, language, contacts, cases, remote, look, pin, setLanguage, setLook, completeSetup, tryUnlock, changePin, lock,
+  }), [ready, language, contacts, cases, remote, look, autoSms, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
     withoutLocking, addCase, forgetCases, sync]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

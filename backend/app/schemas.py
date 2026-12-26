@@ -23,7 +23,8 @@ class Out(BaseModel):
 # ---- survivor -----------------------------------------------------------
 class ReportIn(BaseModel):
     details: Text_(8000)
-    name: Text_(160)
+    # She may stay unnamed. The caseworker still needs a way to reach her.
+    name: Text_(160, 0) | None = None
     address: Text_(400)
     phone: Phone
     contact_note: Text_(500, 0) | None = None
@@ -110,6 +111,9 @@ class DraftOut(BaseModel):
 
 class TranscriptOut(BaseModel):
     text: str
+    language: Language
+    # The same recording heard as each other language, in case the guess was wrong.
+    others: dict[Language, str] = Field(default_factory=dict)
 
 
 class SpeechIn(BaseModel):
@@ -338,6 +342,24 @@ class KnowledgeOut(KnowledgeIn, Out):
 class KnowledgeImport(BaseModel):
     replace: bool = False
     entries: list[KnowledgeIn] = Field(min_length=1, max_length=500)
+
+
+class TextRow(BaseModel):
+    key: str
+    amharic: str
+    english: str
+    text: str | None
+    checked: bool
+
+
+class TextsOut(BaseModel):
+    working: bool
+    rows: list[TextRow]
+
+
+class TextIn(BaseModel):
+    text: Text_(2000)
+    checked: bool = True
 
 
 class AiCheck(BaseModel):
