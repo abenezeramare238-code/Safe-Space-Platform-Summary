@@ -1,0 +1,4 @@
+body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#f6f7f9;color:#1d2430}
+section{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:16px;margin-bottom:16px;overflow-x:auto}
+input,select,textarea,button{font:inherit;padding:8px;margin:4px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}
