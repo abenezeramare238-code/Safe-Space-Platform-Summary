@@ -1,0 +1,35 @@
+# Added to docker-compose.yml on a real server. scripts/generate_env.py --domain turns it on.
+# Only Caddy can be reached from the internet. It gets and renews the https certificate by itself.
+services:
+  backend:
+    environment:
+      ENVIRONMENT: production
+      SEED_DEMO_DATA: "false"
+      COOKIE_SECURE: "true"
+      DASHBOARD_ORIGINS: https://${DOMAIN:?Run python3 scripts/generate_env.py --domain your-domain}
+      # Only Caddy can reach the backend, so its word on who is calling can be trusted.
+      FORWARDED_ALLOW_IPS: "*"
+    ports: !reset []
+
+  dashboard:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

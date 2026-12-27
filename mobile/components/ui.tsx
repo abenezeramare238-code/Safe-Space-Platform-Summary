@@ -7,6 +7,7 @@ import {
   TextInput, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BLURRED, Guide, Spot, SpotsContext, type GuideStep, type Spots } from '@/components/guide';
 import { Logo } from '@/components/logo';
 import { NavBar } from '@/components/nav-bar';
 import { useApp } from '@/lib/app-state';
@@ -157,20 +158,26 @@ function TopBar({ back, onBack, choosing, onLanguage }: { back: boolean; onBack:
           </Pressable>
         ) : <Logo height={52} color={color.brand} label={settings.platform_name} />}
         <View style={{ flex: 1 }} />
-        <Pressable accessibilityRole="button" accessibilityLabel={t.exit} onPress={lock} hitSlop={TOUCH}
-          style={(touch: Touch) => [styles.exit, ease, { borderColor: touch.focused ? color.brand : color.exit }, lift(color, touch)]}>
-          <Icon name="exit-to-app" size={18} color={color.onExit} />
-          <RNText maxFontSizeMultiplier={1.3} style={styles.exitText}>{t.exit}</RNText>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.language} accessibilityState={{ expanded: choosing }} onPress={onLanguage} hitSlop={TOUCH}
-          style={(touch: Touch) => [side(touch), { width: 'auto', flexDirection: 'row', gap: 2, paddingHorizontal: 6 }]}>
-          <Icon name="translate" size={18} color={color.text} />
-          <RNText maxFontSizeMultiplier={1.2} style={styles.short}>{SHORT[language]}</RNText>
-          {roomy && <Icon name={choosing ? 'chevron-up' : 'chevron-down'} size={15} color={color.text} />}
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.switchLook} onPress={() => setAppearance(isDark ? 'light' : 'dark')} hitSlop={TOUCH} style={side}>
-          <Icon name={isDark ? 'weather-sunny' : 'weather-night'} size={20} color={color.text} />
-        </Pressable>
+        <Spot name="exit">
+          <Pressable accessibilityRole="button" accessibilityLabel={t.exit} onPress={lock} hitSlop={TOUCH}
+            style={(touch: Touch) => [styles.exit, ease, { borderColor: touch.focused ? color.brand : color.exit }, lift(color, touch)]}>
+            <Icon name="exit-to-app" size={18} color={color.onExit} />
+            <RNText maxFontSizeMultiplier={1.3} style={styles.exitText}>{t.exit}</RNText>
+          </Pressable>
+        </Spot>
+        <Spot name="language">
+          <Pressable accessibilityRole="button" accessibilityLabel={t.language} accessibilityState={{ expanded: choosing }} onPress={onLanguage} hitSlop={TOUCH}
+            style={(touch: Touch) => [side(touch), { width: 'auto', flexDirection: 'row', gap: 2, paddingHorizontal: 6 }]}>
+            <Icon name="translate" size={18} color={color.text} />
+            <RNText maxFontSizeMultiplier={1.2} style={styles.short}>{SHORT[language]}</RNText>
+            {roomy && <Icon name={choosing ? 'chevron-up' : 'chevron-down'} size={15} color={color.text} />}
+          </Pressable>
+        </Spot>
+        <Spot name="look">
+          <Pressable accessibilityRole="button" accessibilityLabel={t.switchLook} onPress={() => setAppearance(isDark ? 'light' : 'dark')} hitSlop={TOUCH} style={side}>
+            <Icon name={isDark ? 'weather-sunny' : 'weather-night'} size={20} color={color.text} />
+          </Pressable>
+        </Spot>
       </View>
     </View>
   );
@@ -221,27 +228,31 @@ export function useTop(step: unknown) {
 
 /** Page frame. `cover` replaces the page but leaves Exit in reach. `nav={false}` hides the menu while she writes, so a slip cannot lose her words. */
 /** Plain padding. The library's own SafeAreaView measures itself again on every frame, which can shake a page. */
-export function SafeArea({ style, children }: { style?: ViewStyle; children: ReactNode }) {
+export function SafeArea({ style, hidden = false, children }: { style?: ViewStyle; hidden?: boolean; children: ReactNode }) {
   const { top, right, bottom, left } = useSafeAreaInsets();
   return (
-    <View style={[{ flex: 1, paddingTop: top, paddingRight: right, paddingBottom: bottom, paddingLeft: left }, style]}>
+    <View collapsable={false} aria-hidden={hidden || undefined} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      style={[{ flex: 1, paddingTop: top, paddingRight: right, paddingBottom: bottom, paddingLeft: left }, style, hidden && { ...BLURRED, pointerEvents: 'none' }]}>
       {children}
     </View>
   );
 }
 
-export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true, popup, onBack }: {
+export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true, popup, onBack, guide, onGuideEnd }: {
   title?: string; back?: boolean; children: ReactNode; cover?: ReactNode; footer?: ReactNode; scroll?: boolean; nav?: boolean;
   /** A <Popup> over the page */
   popup?: ReactNode;
   /** When something is open inside the page, Back closes that first */
   onBack?: () => void;
+  /** While set, the page is blurred and its main buttons are explained one by one */
+  guide?: GuideStep[] | null; onGuideEnd?: () => void;
 }) {
   const styles = useStyles();
   const { rail } = useLayout();
   const typing = useTyping();
   const [choosing, setChoosing] = useState(false);
-  const leave = choosing ? () => setChoosing(false) : onBack ?? (back ? goBack : null);
+  const spots = useRef<Spots>(new Map()).current;
+  const leave = guide && onGuideEnd ? onGuideEnd : choosing ? () => setChoosing(false) : onBack ?? (back ? goBack : null);
   const latest = useRef(leave);
   latest.current = leave;
   useFocusEffect(useCallback(() => { // Android's own Back button does the same
@@ -253,7 +264,8 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
   const heading = title ? <Title>{title}</Title> : null;
   return (
     <Backdrop>
-      <SafeArea style={{ flexDirection: rail ? 'row' : 'column' }}>
+      <SpotsContext.Provider value={spots}>
+      <SafeArea hidden={!!guide} style={{ flexDirection: rail ? 'row' : 'column' }}>
         {rail && !popup && menu}
         <View style={{ flex: 1 }}>
           <TopBar back={back} onBack={() => leave?.()} choosing={choosing} onLanguage={() => setChoosing(!choosing)} />
@@ -274,6 +286,8 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
           {!rail && !typing && !popup && menu}
         </View>
       </SafeArea>
+      {guide && onGuideEnd && <Guide steps={guide} spots={spots} page={page} onEnd={onGuideEnd} />}
+      </SpotsContext.Provider>
     </Backdrop>
   );
 }

@@ -1,15 +1,18 @@
 import { router, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Spot, type GuideStep } from '@/components/guide';
 import { useEmergency } from '@/components/help';
 import { Button, Icon, Note, Screen, Title, type IconName } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import * as store from '@/lib/store';
 import { ease, radius, themed, useLayout, useTheme, type Touch } from '@/lib/theme';
 
-function Tile({ icon, title, sub, href, row }: { icon: IconName; title: string; sub: string; href: Href; row: boolean }) {
+function Tile({ icon, title, sub, href, row = false, ref }: { icon: IconName; title: string; sub: string; href: Href; row?: boolean; ref?: Ref<View> }) {
   const styles = useStyles();
   const { color } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={() => router.push(href)}
+    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={() => router.push(href)}
       style={({ pressed, hovered, focused }: Touch) => [styles.tile, ease, row && { flexGrow: 1, flexBasis: 280 }, {
         backgroundColor: hovered ? color.raised : color.card, borderColor: hovered || focused ? color.brand : color.line,
         boxShadow: hovered ? `0 6px 20px ${color.glow}` : undefined, transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -31,9 +34,38 @@ export default function Home() {
   const { wide, rail } = useLayout();
   const emergency = useEmergency();
   const row = wide || rail;
+  const [guiding, setGuiding] = useState(false);
+  const steps = useMemo(() => {
+    const all: (GuideStep | false)[] = [
+      { spot: 'emergency', icon: 'alert', title: t.emergency, body: t.guideEmergency },
+      { spot: 'exit', icon: 'exit-to-app', title: t.exit, body: t.guideExit },
+      settings.advisor_enabled && { spot: 'advisor', icon: 'message-text-outline', title: t.advisor, body: t.guideAdvisor },
+      { spot: 'report', icon: 'file-document-edit-outline', title: t.contact, body: t.guideReport },
+      { spot: 'case', icon: 'folder-heart-outline', title: t.myCase, body: t.guideCase },
+      { spot: 'language', icon: 'translate', title: t.language, body: t.guideLanguage },
+      { spot: 'look', icon: 'theme-light-dark', title: t.guideLookTitle, body: t.guideLook },
+      { spot: 'settings', icon: 'cog-outline', title: t.navSettings, body: t.guideSettings },
+    ];
+    return all.filter((step): step is GuideStep => !!step);
+  }, [t, settings.advisor_enabled]);
+  const endGuide = useCallback(() => setGuiding(false), []);
+  // By itself only once, the first time she comes in. An emergency always goes first.
+  const busy = useRef(false);
+  busy.current = emergency.cover !== null;
+  useEffect(() => {
+    void store.read('guided', false).then((seen) => {
+      if (seen) return;
+      void store.write('guided', true).catch(() => undefined);
+      if (!busy.current) setGuiding(true);
+    });
+  }, []);
+  const tile = (spot: GuideStep['spot'], look: { icon: IconName; title: string; sub: string; href: Href }) => (
+    <Spot name={spot} copy={<Tile {...look} />}><Tile {...look} row={row} /></Spot>
+  );
   return (
-    <Screen back={false} cover={emergency.cover}>
+    <Screen back={false} cover={emergency.cover} guide={guiding && !emergency.cover ? steps : null} onGuideEnd={endGuide}>
       <View><Title>{t.homeTitle}</Title><Note>{t.homeBody}</Note></View>
+      <Spot name="emergency">
       <Pressable accessibilityRole="button" accessibilityLabel={`${t.emergency}. ${t.emergencySub}`} onPress={emergency.ask}
         style={({ pressed, hovered, focused }: Touch) => [styles.emergency, ease, {
           backgroundColor: pressed ? color.sosDeep : color.sos, borderColor: focused ? color.text : pressed ? color.sosDeep : color.sos,
@@ -43,13 +75,14 @@ export default function Home() {
         <Text style={styles.emergencyTitle}>{t.emergency}</Text>
         <Text style={styles.emergencySub}>{t.emergencySub}</Text>
       </Pressable>
+      </Spot>
       <View style={{ flexDirection: row ? 'row' : 'column', flexWrap: row ? 'wrap' : 'nowrap', gap: 12 }}>
-        {settings.advisor_enabled && <Tile row={row} icon="message-text-outline" title={t.advisor} sub={t.advisorSub} href="/advisor" />}
-        <Tile row={row} icon="file-document-edit-outline" title={t.contact} sub={t.contactSub} href="/contact" />
-        <Tile row={row} icon="folder-heart-outline" title={t.myCase} sub={t.myCaseSub} href="/my-case" />
+        {settings.advisor_enabled && tile('advisor', { icon: 'message-text-outline', title: t.advisor, sub: t.advisorSub, href: '/advisor' })}
+        {tile('report', { icon: 'file-document-edit-outline', title: t.contact, sub: t.contactSub, href: '/contact' })}
+        {tile('case', { icon: 'folder-heart-outline', title: t.myCase, sub: t.myCaseSub, href: '/my-case' })}
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Button style={{ flex: 1 }} kind="soft" icon="play-circle-outline" label={t.tutorial} onPress={() => router.push('/tutorial')} />
+        <Button style={{ flex: 1 }} kind="soft" icon="gesture-tap-button" label={t.guide} onPress={() => setGuiding(true)} />
         <Button style={{ flex: 1 }} kind="soft" icon="help-circle-outline" label={t.help} onPress={() => router.push('/help')} />
       </View>
     </Screen>

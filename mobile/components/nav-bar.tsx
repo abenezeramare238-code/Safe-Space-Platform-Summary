@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { Spot } from '@/components/guide';
 import { useApp } from '@/lib/app-state';
 import { ease, useTheme, type Touch } from '@/lib/theme';
 
@@ -49,7 +50,7 @@ export function NavBar({ rail }: { rail: boolean }) {
       {tabs.map(([href, name, icon, iconOn], i) => {
         const on = i === index;
         const ink = on ? color.onFoam : color.soft;
-        return (
+        const tab = (
           <Pressable key={href} accessibilityRole="tab" accessibilityLabel={t[name]} accessibilityState={{ selected: on }} onPress={() => go(href)}
             style={({ pressed, hovered, focused }: Touch) => [{ flex: 1, minHeight: rail ? 44 : 58, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 2 }, ease, {
               borderColor: focused ? color.brand : 'transparent', boxShadow: hovered && !on ? `0 0 0 3px ${color.glow}` : undefined,
@@ -59,6 +60,7 @@ export function NavBar({ rail }: { rail: boolean }) {
             <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 18, fontWeight: on ? '700' : '500', color: ink }}>{t[name]}</Text>
           </Pressable>
         );
+        return href === '/settings' ? <Spot key={href} name="settings">{tab}</Spot> : tab;
       })}
     </View>
   );
