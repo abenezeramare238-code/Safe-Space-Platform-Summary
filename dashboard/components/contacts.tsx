@@ -6,6 +6,7 @@ import type { Contact } from "@/lib/types";
 
 export function Contacts() {
   return (
+    <div className="max-w-4xl">
     <ResourcePage<Contact>
       embedded path="/admin/contacts" title="Contacts" noun="Contact" empty="No contacts yet. The app needs at least one phone for emergency SMS."
       description="Phones save these the next time they are online. Call every number yourself before you turn it on."
@@ -30,5 +31,6 @@ export function Contacts() {
         ) },
       ]}
     />
+    </div>
   );
 }

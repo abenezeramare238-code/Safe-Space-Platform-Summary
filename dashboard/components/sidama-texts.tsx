@@ -27,13 +27,19 @@ function Row({ row, onSaved }: { row: AppText; onSaved: () => void }) {
     } catch (e) { toast.error(errorText(e)); }
     setBusy(false);
   }
+  const lines = `${row.amharic}${row.text ?? ""}`.includes("\n");
+  const box = {
+    lang: "sid", className: "max-w-[22rem]", "aria-label": `Sidama for: ${row.english}`, value: text, maxLength: 2000,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value),
+  };
   return (
-    <li className="grid items-center gap-x-5 gap-y-2 border-t border-border px-5 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_18.5rem]">
+    <li className="grid items-center gap-x-5 gap-y-2 border-t border-border px-5 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,1fr)_22rem_18.5rem]">
       <div className="grid gap-0.5 text-sm">
         <p lang="am">{row.amharic}</p>
         <p className="text-muted-foreground">{row.english}</p>
       </div>
-      <Textarea lang="sid" className="min-h-11 py-2.5" aria-label={`Sidama for: ${row.english}`} value={text} maxLength={2000} rows={1} onChange={(e) => setText(e.target.value)} />
+      {/* One line: long text slides sideways, so the words being typed stay in view. Texts with line breaks need more. */}
+      {lines ? <Textarea {...box} rows={2} /> : <Input {...box} />}
       <div className="flex flex-wrap items-center gap-3 md:col-start-2 xl:col-start-3 xl:justify-between">
           <Badge variant={row.checked ? "secondary" : "outline"}>{row.checked ? "Checked" : row.text ? "Machine translation" : "Missing, shown in Amharic"}</Badge>
           {(!row.checked || text !== row.text) && (
@@ -74,7 +80,7 @@ export function SidamaTexts() {
   const checked = data.rows.filter((r) => r.checked).length;
 
   return (
-    <Card className="gap-3 pb-0">
+    <Card className="max-w-6xl gap-3 pb-0">
       <CardHeader>
         <CardTitle>The app in Sidaamu Afoo</CardTitle>
         <CardDescription>
