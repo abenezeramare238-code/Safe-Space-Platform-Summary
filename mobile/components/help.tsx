@@ -9,6 +9,9 @@ import { emergencySms, MISTAKE_SMS } from '@/lib/sms';
 
 export const callNumber = (phone: string) => void Linking.openURL(`tel:${phone.replace(/[^+\d]/g, '')}`);
 
+/** The police in Hawassa, given by the team. The admin's own police number is a separate button. */
+export const HAWASSA_POLICE = '7614';
+
 export function CallButtons({ contacts, police = false }: { contacts: Contact[]; police?: boolean }) {
   const { t, settings } = useApp();
   const number = settings.police_phone;
