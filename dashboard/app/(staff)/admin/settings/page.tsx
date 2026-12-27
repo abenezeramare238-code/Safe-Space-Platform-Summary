@@ -116,7 +116,7 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
       </Section>
       <Section title="The app" description="Phones pick up changes the next time they are online.">
         <div className="grid gap-4">
-        <Field label="Tutorial video" hint="A YouTube link that starts with https://. Opened by the Tutorial button on the home page.">
+        <Field label="Tutorial video" hint="A YouTube link that starts with https://. In the app it is under Settings, Support and contact.">
           {(id) => <Input id={id} type="url" value={v.tutorial_url ?? ""} maxLength={300} placeholder="https://youtu.be/..." onChange={(e) => set({ tutorial_url: e.target.value })} />}
         </Field>
         <Field label="Police number" hint="Leave empty to hide the police button.">

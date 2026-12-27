@@ -1,0 +1,11 @@
+# One address for everything: the dashboard, and the backend under /api.
+# No access log on purpose, so the server keeps no list of who connected and when.
+{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy dashboard:3000
+	}
+}

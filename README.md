@@ -162,7 +162,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 1. First launch: language, privacy, PIN, name and icon, location. Then type the PIN on the calculator and press `=`.
 2. Type a wrong PIN and press `=`. It is only a sum.
 3. Sign in to the dashboard as both caseworkers in two browsers, then press Emergency on the phone. Both sound the alarm until one responds.
-4. Press Tutorial and Help on the home page. A video link from the dashboard's Settings appears in the app under Settings, Support and contact.
+4. The guide starts by itself the first time. Press Guide on the home page to see it again: it circles the main buttons one by one. The practice tour is under Settings, Support and contact, See how it works. A video link from the dashboard's Settings appears in the app under Settings, Support and contact.
 5. Ask the advisor something unrelated, such as a recipe. It declines.
 6. Turn off Wi-Fi and mobile data and press Emergency. The SMS goes by itself (installed app, if allowed) or the messages app opens with the number and place filled in.
 7. Leave the app in English and speak Amharic to the advisor. It writes Amharic and answers in Amharic.
@@ -182,7 +182,7 @@ cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 
 - Calm slate-teal and seafoam, light and dark. **Crimson is only for emergencies**, so errors and delete buttons use other colours.
 - The calculator is plain grey and follows the phone's own light or dark setting, so it gives no hint of the app behind it.
-- Mobile: colours in `lib/theme.tsx`, shared parts in `components/ui.tsx`, menu in `components/nav-bar.tsx`, practice tour in `components/tutorial.tsx`.
+- Mobile: colours in `lib/theme.tsx`, shared parts in `components/ui.tsx`, menu in `components/nav-bar.tsx`, guide in `components/guide.tsx`, practice tour in `components/tutorial.tsx`. The guide blurs the page on Android 12 and newer; other phones only make it darker.
 - Dashboard lists are cut into pages: 12 cases, 10 questions, 10 knowledge base entries and 10 Sidama texts. Coming back from a case returns to the same page of the list. Cases and History each hold the newest 500.
 - Dashboard: Profile and Password open inside the dashboard, so emergency alerts keep arriving there. Only a new caseworker sees them as separate pages, before the first case opens.
 - Dashboard: white cards on pale mint, with green as the main colour. Icons are plain Phosphor icons in one green, and red still means an emergency only.
@@ -245,6 +245,33 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 - **Case codes are also saved inside the app**, encrypted, so she need not write them down.
 - **Easy PINs** such as 123456 are refused, since anyone may type them on a calculator.
 
+## Put it on a server
+
+You need a **VPS** (a server with root access) with Ubuntu 24.04, 4 GB of memory and 40 GB of disk, and a **domain name**. Shared or cPanel hosting cannot run this project.
+
+1. At the domain seller, add a DNS record: type **A**, pointing to the server's IP address. Wait until `nslookup your-domain` shows that address.
+2. From your computer: `scp hawassa-safe-platform.zip root@SERVER-IP:/root/`, then `ssh root@SERVER-IP`.
+3. On the server:
+
+```bash
+apt update && apt install -y unzip curl ufw
+curl -fsSL https://get.docker.com | sh
+ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
+unzip hawassa-safe-platform.zip && cd hawassa-safe-platform
+python3 scripts/generate_env.py --domain your-domain
+nano .env                       # fill in ADDIS_API_KEY
+docker compose up --build -d
+docker compose exec backend python -m app.cli setup --name "Your name" --email you@example.org
+```
+
+The dashboard is then at `https://your-domain` and the backend at `https://your-domain/api`. Demo accounts are off, and only the web ports are open. Build the phone app with `EXPO_PUBLIC_API_URL` set to `https://your-domain/api`.
+
+- **Copy `.env` to a safe place now.** Without it, reports and backups cannot be read.
+- **Daily backup:** `(crontab -l 2>/dev/null; echo "0 2 * * * cd /root/hawassa-safe-platform && sh scripts/backup.sh") | crontab -`
+- **Bring a backup back:** `docker compose exec -T db sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backups/FILE.dump`
+- **Update:** send the new ZIP, then `cd /root && unzip -o hawassa-safe-platform.zip && cd hawassa-safe-platform && docker compose up --build -d`. It never replaces `.env` or the database.
+- **Not opening?** `docker compose ps` and `docker compose logs caddy backend` show the reason. A certificate error usually means that the DNS record is not ready.
+
 ## Before real use
 
 **People must check**
@@ -267,10 +294,8 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 - The API must run as one process, because live alerts are held in memory.
 
 **Going live**
-- Use a new server and database, and set `ENVIRONMENT=production`, `SEED_DEMO_DATA=false`, `COOKIE_SECURE=true` and `DASHBOARD_ORIGINS=https://your-dashboard`.
-- Put both services behind an https proxy that passes WebSockets, and set `FORWARDED_ALLOW_IPS` to that proxy's address so rate limits see real addresses. Choose a domain name that does not reveal the purpose.
-- Create the first admin: `docker compose exec backend python -m app.cli setup --name "Full name" --email you@your-domain`
-- Back up the database and keep `FERNET_KEY` somewhere separate. Without it, reports cannot be read.
+- Follow [Put it on a server](#put-it-on-a-server). Use a new, empty server. Choose a domain name that does not reveal the purpose.
+- Back up the database (`sh scripts/backup.sh`), copy the backups to another place, and keep `.env` somewhere separate and safe. Without its `FERNET_KEY`, reports cannot be read.
 - Have the system security-tested and reviewed by GBV specialists.
 
 ## Scope and success
@@ -302,7 +327,10 @@ Checked on 26 December 2026, on Linux.
 - The Android project contains the SMS permission and the automatic SMS module. The choices around it (sent, not sent, turned off) ran in Chromium with a stand-in for the phone.
 - Survivor screens in Chromium against the live API, light and dark, in Amharic and English. A real browser recording was sent and turned into text, and a reply really played and stopped on Exit. Stand-ins replaced Addis AI, SecureStore, files, SMS and screenshot blocking.
 
+- Production mode behind Caddy with https (a local certificate): first admin, sign-in, invitation, live alerts, alarm upload, rate limits by real address, and API pages hidden. Backup and restore ran against a local PostgreSQL.
+
 **Not tested**
+- **A real server.** The files for it were checked as described above, but not on a rented server with a real domain and certificate.
 - **Automatic SMS on a phone.** The Android code has not been compiled or run. Send a test to your own number before anyone relies on it.
 - **Shaking pages on a phone.** The cause was found by reading the code of React Native and repeating its sums, not on a device.
 - **Language detection and Sidama quality** with the real Addis AI and real voices.
