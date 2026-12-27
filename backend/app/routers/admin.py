@@ -11,12 +11,12 @@ from sqlalchemy import Date, cast, delete, func, or_, select, text
 from ..config import get_settings
 from ..deps import Admin, Db, admin_only, limiter
 from ..models import (
-    STATUSES, AlarmAudio, Announcement, AnnouncementRecipient, CaseHistory, Contact, Faq, Invitation, KnowledgeBaseEntry, Organization, Report,
+    STATUSES, AlarmAudio, Announcement, AnnouncementRecipient, CaseHistory, Contact, Faq, HelpCenter, Invitation, KnowledgeBaseEntry, Organization, Report,
     StaffUser, UiText,
 )
 from ..realtime import hub
 from ..schemas import (
-    AiCheck, AlarmAudioOut, AnalyticsOut, AnnouncementIn, ContactIn, ContactOut, FaqIn, FaqOut, InvitationCreated, InvitationOut, InviteIn,
+    AiCheck, AlarmAudioOut, AnalyticsOut, AnnouncementIn, CenterIn, CenterOut, ContactIn, ContactOut, FaqIn, FaqOut, InvitationCreated, InvitationOut, InviteIn,
     KnowledgeImport, KnowledgeIn, KnowledgeOut, PartnerOut, PartnerUpdate, Reader, SentAnnouncement, SettingsIn, SettingsOut,
     TextIn, TextRow, TextsOut, TimeCount, WorkerCount,
 )
@@ -65,7 +65,7 @@ async def analytics(db: Db, days: Literal["7", "30", "90"] = "30") -> AnalyticsO
         func.count().filter(Report.created_at >= now - timedelta(days=7)),
         func.count().filter(Report.created_at >= now - timedelta(days=30)),
         func.count().filter(Report.is_emergency),
-        func.count().filter(Report.is_emergency, Report.acknowledged_at.is_(None)),
+        func.count().filter(Report.is_emergency, Report.acknowledged_at.is_(None), Report.mistake_at.is_(None)),
         func.count().filter(Report.created_at >= since, Report.status.in_(("Closed", "Referred"))),
         func.count().filter(Report.created_at >= since),
     ).select_from(Report))).one()
@@ -79,7 +79,7 @@ async def analytics(db: Db, days: Literal["7", "30", "90"] = "30") -> AnalyticsO
     judged = or_(Report.acknowledged_at.is_not(None), Report.created_at < now - timedelta(minutes=5))
     alerts = (await db.execute(select(
         _median(wait), func.count().filter(judged), func.count().filter(wait <= 300),
-    ).where(Report.is_emergency, Report.created_at >= since))).one()
+    ).where(Report.is_emergency, Report.mistake_at.is_(None), Report.created_at >= since))).one()
 
     # From a normal report arriving to the first thing any caseworker does with it.
     first = (select(CaseHistory.report_id, func.min(CaseHistory.created_at).label("at"))
@@ -370,6 +370,42 @@ async def update_contact(item_id: uuid.UUID, body: ContactIn, db: Db) -> Contact
 @router.delete("/contacts/{item_id}", status_code=204)
 async def delete_contact(item_id: uuid.UUID, db: Db) -> None:
     await db.delete(await _get(db, Contact, item_id))
+    await db.commit()
+
+
+# ---- One Stop Centers ---------------------------------------------------
+def _center(item: HelpCenter, body: CenterIn) -> HelpCenter:
+    data = body.model_dump()
+    place = data.pop("coordinates")
+    data["latitude"], data["longitude"] = map(float, place.split(",")) if place else (None, None)
+    for key, value in data.items():
+        setattr(item, key, value)
+    return item
+
+
+@router.get("/centers")
+async def list_centers(db: Db) -> list[CenterOut]:
+    return [CenterOut.model_validate(r) for r in await db.scalars(select(HelpCenter).order_by(HelpCenter.name))]
+
+
+@router.post("/centers", status_code=201)
+async def create_center(body: CenterIn, db: Db) -> CenterOut:
+    item = _center(HelpCenter(), body)
+    db.add(item)
+    await db.commit()
+    return CenterOut.model_validate(item)
+
+
+@router.put("/centers/{item_id}")
+async def update_center(item_id: uuid.UUID, body: CenterIn, db: Db) -> CenterOut:
+    item = _center(await _get(db, HelpCenter, item_id), body)
+    await db.commit()
+    return CenterOut.model_validate(item)
+
+
+@router.delete("/centers/{item_id}", status_code=204)
+async def delete_center(item_id: uuid.UUID, db: Db) -> None:
+    await db.delete(await _get(db, HelpCenter, item_id))
     await db.commit()
 
 

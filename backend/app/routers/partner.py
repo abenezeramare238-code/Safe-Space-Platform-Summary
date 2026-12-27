@@ -41,10 +41,16 @@ async def _own_case(db: Db, user: StaffUser, case_id: uuid.UUID, *, lock: bool =
     return report
 
 
+def _answered_first(report: Report) -> None:
+    """A ringing alarm is answered with "I am responding" before anything else."""
+    if report.is_emergency and report.acknowledged_at is None and report.mistake_at is None:
+        raise HTTPException(409, "acknowledge_the_alert_first")
+
+
 def _row(report: Report, assigned_name: str | None, waiting_hours: int) -> dict:
     return dict(
         id=report.id, case_code=report.case_code, status=report.status,
-        is_emergency=report.is_emergency, assigned_to=report.assigned_to,
+        is_emergency=report.is_emergency, by_mistake=report.mistake_at is not None, assigned_to=report.assigned_to,
         assigned_name=assigned_name, created_at=report.created_at, updated_at=report.updated_at,
         waiting_too_long=report.status == "New"
         and report.created_at < utcnow() - timedelta(hours=waiting_hours),
@@ -144,8 +150,7 @@ async def get_case(case_id: uuid.UUID, user: Partner, db: Db) -> CaseDetail:
 @router.post("/cases/{case_id}/status")
 async def set_status(case_id: uuid.UUID, body: StatusIn, user: Partner, db: Db) -> CaseDetail:
     report = await _own_case(db, user, case_id, lock=True)
-    if report.is_emergency and report.acknowledged_at is None:
-        raise HTTPException(409, "acknowledge_the_alert_first")
+    _answered_first(report)
     if report.status == body.status:
         raise HTTPException(409, "status_unchanged")
     cases.log_event(db, report, "status", actor=user, from_status=report.status,
@@ -160,8 +165,7 @@ async def set_status(case_id: uuid.UUID, body: StatusIn, user: Partner, db: Db) 
 @router.post("/cases/{case_id}/claim")
 async def claim(case_id: uuid.UUID, user: Partner, db: Db) -> CaseDetail:
     report = await _own_case(db, user, case_id, lock=True)
-    if report.is_emergency and report.acknowledged_at is None:
-        raise HTTPException(409, "acknowledge_the_alert_first")
+    _answered_first(report)
     if report.assigned_to is not None:
         raise HTTPException(409, "already_assigned")
     report.assigned_to = user.id
@@ -185,8 +189,7 @@ async def coworkers(user: Partner, db: Db) -> list[Coworker]:
 @router.post("/cases/{case_id}/escalate")
 async def escalate(case_id: uuid.UUID, body: EscalateIn, user: Partner, db: Db) -> CaseDetail:
     report = await _own_case(db, user, case_id, lock=True)
-    if report.is_emergency and report.acknowledged_at is None:
-        raise HTTPException(409, "acknowledge_the_alert_first")
+    _answered_first(report)
     target = await db.get(StaffUser, body.to_user_id)
     if (target is None or target.organization_id != user.organization_id
             or target.role != "partner" or not target.is_active or not target.profile_completed):
@@ -206,7 +209,7 @@ async def escalate(case_id: uuid.UUID, body: EscalateIn, user: Partner, db: Db) 
 async def emergencies(user: Partner, db: Db) -> list[EmergencyOut]:
     """Open alarms go to every caseworker in every organization: place and time only."""
     rows = await db.scalars(
-        select(Report).where(Report.is_emergency, Report.acknowledged_at.is_(None))
+        select(Report).where(Report.is_emergency, Report.acknowledged_at.is_(None), Report.mistake_at.is_(None))
         .order_by(Report.created_at))
     return [emergency_out(r) for r in rows]
 
@@ -217,4 +220,16 @@ async def acknowledge(case_id: uuid.UUID, user: Partner, db: Db) -> CaseDetail:
     if report is None:
         raise HTTPException(409, "already_acknowledged")
     await hub.to_all({"type": "emergency_acknowledged", "id": str(report.id)})
+    return await _detail(db, report)
+
+
+@router.post("/cases/{case_id}/cancel-alert")
+async def cancel_alert(case_id: uuid.UUID, user: Partner, db: Db) -> CaseDetail:
+    """Only for an alert that she herself called a mistake."""
+    report = await _own_case(db, user, case_id, lock=True)
+    if report.mistake_at is None or report.status == "Closed":
+        raise HTTPException(409, "not_a_mistake")
+    await cases.cancel_alert(db, report, user)
+    await db.refresh(report)
+    await hub.to_all({"type": "refresh"})
     return await _detail(db, report)

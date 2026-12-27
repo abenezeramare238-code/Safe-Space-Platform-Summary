@@ -4,6 +4,7 @@ import { EMPTY, format, possiblePin, press, type Key } from '../lib/calculator.t
 import { toHistory } from '../lib/chat.ts';
 import { fromBase64, toBase64 } from '../lib/bytes.ts';
 import { isGuessable } from '../lib/pin-rules.ts';
+import { kilometres } from '../lib/distance.ts';
 import { emergencySms } from '../lib/sms.ts';
 import { readFileSync } from 'node:fs';
 import { detectText } from '../lib/language.ts';
@@ -92,4 +93,11 @@ test('Back returns to the previous page, then further back, and ends at home', (
   assert.equal(previous(), '/home');
   visit('/settings'); visit('/home');
   assert.equal(previous(), '/home', 'home starts afresh');
+});
+
+test('distance to a center', () => {
+  const hawassa = { latitude: 7.0621, longitude: 38.4763 };
+  assert.equal(kilometres(hawassa, hawassa), 0);
+  // One hundredth of a degree to the north is 1.11 km anywhere on earth.
+  assert.ok(Math.abs(kilometres(hawassa, { ...hawassa, latitude: 7.0721 }) - 1.11) < 0.01);
 });

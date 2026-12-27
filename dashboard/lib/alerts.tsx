@@ -93,6 +93,13 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
           setEmergencies((list) => list.some((e) => e.id === message.alert.id) ? list : [...list, message.alert]);
         } else if (message.type === "emergency_acknowledged") {
           setEmergencies((list) => list.filter((e) => e.id !== message.id));
+        } else if (message.type === "emergency_mistake") {
+          setEmergencies((list) => list.filter((e) => e.id !== message.id));
+          toast.info(`She pressed Emergency by mistake: ${message.case_code}`, {
+            description: "The alarm has stopped. Open the case to check it and cancel it.",
+            duration: 60_000,
+            action: { label: "Open", onClick: () => router.push(`/cases/${message.id}`) },
+          });
         } else if (message.type === "case_edited") {
           toast.info(`She changed her report: ${message.case_code}`, {
             duration: 15_000,

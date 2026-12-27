@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 Language = Literal["am", "sid", "en"]
 Status = Literal["New", "Accepted", "In progress", "Referred", "Closed"]
@@ -48,6 +48,11 @@ class EmergencyIn(BaseModel):
     is_last_known: bool = False
     pin: Pin | None = None
     client_ref: uuid.UUID | None = None
+
+
+class MistakeIn(BaseModel):
+    # Only the phone that sent the alert knows this random id.
+    client_ref: uuid.UUID
 
 
 class CaseCodeOut(BaseModel):
@@ -104,6 +109,19 @@ class PublicFaq(Out):
     answer: str
 
 
+class PublicCenter(Out):
+    id: uuid.UUID
+    name: str
+    name_am: str | None
+    address: str
+    address_am: str | None
+    phone: str | None
+    note: str | None
+    note_am: str | None
+    latitude: float | None
+    longitude: float | None
+
+
 # ---- AI -----------------------------------------------------------------
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
@@ -127,6 +145,8 @@ class ChatOut(BaseModel):
     from_knowledge_base: bool
     show_emergency: bool
     offer_report: bool
+    # She may need treatment or counselling, so the app shows the One Stop Centers
+    show_centers: bool = False
 
 
 class DraftIn(BaseModel):
@@ -204,6 +224,7 @@ class CaseRow(BaseModel):
     case_code: str
     status: Status
     is_emergency: bool
+    by_mistake: bool
     assigned_to: uuid.UUID | None
     assigned_name: str | None
     created_at: datetime
@@ -356,6 +377,38 @@ class ContactIn(BaseModel):
 
 
 class ContactOut(PublicContact):
+    is_active: bool
+
+
+class CenterIn(BaseModel):
+    name: Text_(160)
+    name_am: Text_(160) | None = None
+    address: Text_(300)
+    address_am: Text_(300) | None = None
+    phone: Phone | None = None
+    note: Text_(300) | None = None
+    note_am: Text_(300) | None = None
+    # As Google Maps copies them: "7.0273, 38.4656"
+    coordinates: str | None = Field(default=None, max_length=60)
+    is_active: bool = True
+
+    @field_validator("coordinates")
+    @classmethod
+    def a_place(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = [p.strip() for p in value.strip(" ()").split(",")]
+        try:
+            latitude, longitude = (float(p) for p in parts)
+        except ValueError as exc:
+            raise ValueError("two numbers with a comma") from exc
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise ValueError("not a place on earth")
+        return f"{latitude}, {longitude}"
+
+
+class CenterOut(PublicCenter):
+    coordinates: str | None
     is_active: bool
 
 

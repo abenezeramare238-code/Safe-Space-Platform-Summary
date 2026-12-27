@@ -116,6 +116,29 @@ async def edit_own_report(db: AsyncSession, report: Report, new: dict[str, str |
     return bool(before)
 
 
+async def pressed_by_mistake(db: AsyncSession, client_ref: uuid.UUID) -> tuple[Report | None, bool]:
+    """Returns (report, is_new). Pressing it twice, or after the case is closed, changes nothing more."""
+    report = await db.scalar(select(Report).where(
+        Report.client_ref == client_ref, Report.is_emergency).with_for_update())
+    if report is None or report.mistake_at or report.status == "Closed":
+        await db.commit()
+        return report, False
+    report.mistake_at = utcnow()
+    log_event(db, report, "mistake")
+    await db.commit()
+    return report, True
+
+
+async def cancel_alert(db: AsyncSession, report: Report, actor: StaffUser) -> None:
+    """The caseworker agrees that it was a mistake and closes the case."""
+    if report.acknowledged_at is None:
+        report.acknowledged_at, report.acknowledged_by = utcnow(), actor.id
+    report.assigned_to = report.assigned_to or actor.id
+    log_event(db, report, "alert_cancelled", actor=actor, from_status=report.status, to_status="Closed")
+    report.status = "Closed"
+    await db.commit()
+
+
 async def acknowledge(db: AsyncSession, report_id: uuid.UUID, actor: StaffUser) -> Report | None:
     """First caller wins and becomes responsible. Returns None if someone else was first."""
     report = await db.scalar(

@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  ArrowCircleRightIcon, ArrowLeftIcon, CalendarDotsIcon, ClockCounterClockwiseIcon, FileTextIcon, FloppyDiskIcon,
+  ArrowCircleRightIcon, BellSlashIcon, ArrowLeftIcon, CalendarDotsIcon, ClockCounterClockwiseIcon, FileTextIcon, FloppyDiskIcon,
   HandWavingIcon, MapPinIcon, ShareFatIcon, ShieldWarningIcon, UserIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmergencyBadge, IconTitle, StatusBadge, WaitingBadge } from "@/components/case-bits";
+import { EmergencyBadge, IconTitle, MistakeBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { Field, FormError } from "@/components/field";
 import { LocationMap } from "@/components/location-map";
 import {
@@ -34,6 +34,7 @@ const ACTIONS: Record<string, string> = {
   created: "Report received", assigned: "Assigned", unassigned: "Moved to the unassigned queue",
   claimed: "Taken from the queue", escalated: "Escalated", emergency: "Emergency alert received",
   acknowledged: "Responded to the alert", edited: "She changed her report in the app",
+  mistake: "She said that she pressed the button by mistake", alert_cancelled: "Alert cancelled",
 };
 
 const describe = (h: HistoryRow) =>
@@ -150,6 +151,7 @@ function Escalate({ item, onDone }: { item: CaseDetail; onDone: () => void }) {
 
 export default function CasePage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { me } = useSession();
   const { version, changed, emergencies, respond } = useAlerts();
   const { data: item, error } = useData<CaseDetail>(`/partner/cases/${id}`, version);
@@ -160,7 +162,7 @@ export default function CasePage() {
   if (!item) return <>{back}{error ? <FormError text={error} /> : <Skeleton className="h-64" />}</>;
 
   const alert = emergencies.find((e) => e.id === item.id);
-  const waiting = item.is_emergency && !item.acknowledged_at;
+  const waiting = item.is_emergency && !item.acknowledged_at && !item.by_mistake;
 
   async function claim() {
     try {
@@ -170,6 +172,15 @@ export default function CasePage() {
     changed();
   }
 
+  async function cancelAlert() {
+    try {
+      await api(`/partner/cases/${id}/cancel-alert`, "POST");
+      toast.success("The alert is cancelled and is now in History");
+      changed();
+      router.push("/cases");
+    } catch (e) { toast.error(errorText(e)); changed(); }
+  }
+
   return (
     <>
       {back}
@@ -177,6 +188,7 @@ export default function CasePage() {
         <h1 className="text-3xl font-bold tracking-tight">{item.case_code}</h1>
         <StatusBadge status={item.status} />
         {item.is_emergency && <EmergencyBadge />}
+        {item.by_mistake && <MistakeBadge />}
         {item.waiting_too_long && <WaitingBadge />}
         <p className="flex basis-full items-center gap-2 text-sm text-muted-foreground">
           <CalendarDotsIcon className="size-5 shrink-0" />
@@ -186,6 +198,18 @@ export default function CasePage() {
       </header>
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem]">
         <div className="grid content-start gap-4">
+          {item.by_mistake && item.status !== "Closed" && (
+            <div className="flex gap-3 rounded-2xl bg-accent p-4 text-sm text-accent-foreground">
+              <BellSlashIcon weight="fill" className="size-5 shrink-0" />
+              <div className="grid justify-items-start gap-3">
+                <div>
+                  <p className="font-semibold">She says she pressed Emergency by mistake</p>
+                  <p className="mt-1">The alarm has stopped for everyone. Someone else could have made her press this, so if anything seems wrong, take the case and follow it up. If it was a mistake, cancel the alert.</p>
+                </div>
+                <Button onClick={() => void cancelAlert()}><BellSlashIcon /> Cancel this alert</Button>
+              </div>
+            </div>
+          )}
           {!item.is_emergency && (
             <div className="flex gap-3 rounded-2xl bg-accent p-4 text-sm text-accent-foreground">
               <ShieldWarningIcon weight="fill" className="size-5 shrink-0" />

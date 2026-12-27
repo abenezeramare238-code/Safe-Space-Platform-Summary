@@ -1,5 +1,5 @@
 import type { Icon } from "@phosphor-icons/react";
-import { CheckCircleIcon, HourglassHighIcon, WarningIcon } from "@phosphor-icons/react/ssr";
+import { BellSlashIcon, CheckCircleIcon, HourglassHighIcon, WarningIcon } from "@phosphor-icons/react/ssr";
 import { Badge } from "@/components/ui/badge";
 import type { Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,10 @@ export const StatusBadge = ({ status }: { status: Status }) => (
 
 export const WaitingBadge = () => (
   <Badge variant="outline" className="border-foreground px-2.5 py-1 text-foreground"><HourglassHighIcon weight="fill" /> Waiting too long</Badge>
+);
+
+export const MistakeBadge = () => (
+  <Badge variant="outline" className="border-input px-2.5 py-1 text-foreground"><BellSlashIcon weight="fill" /> Pressed by mistake</Badge>
 );
 
 export const EmergencyBadge = () => (

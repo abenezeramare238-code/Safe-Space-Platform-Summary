@@ -11,6 +11,8 @@ export interface Message {
   sources?: string[];
   offerReport?: boolean;
   danger?: boolean;
+  /** She may need treatment or counselling */
+  centers?: boolean;
   /** The answer could not be put into her language, so it is Amharic */
   untranslated?: boolean;
 }

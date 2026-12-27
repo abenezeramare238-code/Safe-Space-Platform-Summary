@@ -2,7 +2,7 @@
 
 import { ChartBarIcon, FolderOpenIcon, FolderUserIcon, FoldersIcon, SparkleIcon, WarningIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { EmergencyBadge, IconTitle, StatusBadge, WaitingBadge } from "@/components/case-bits";
+import { EmergencyBadge, IconTitle, MistakeBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
 import { StatCard } from "@/components/stat-card";
@@ -44,7 +44,7 @@ export default function CaseworkerOverview() {
                 <Link href={`/cases/${c.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-3 text-sm hover:bg-muted">
                   <span className="font-semibold">{c.case_code}</span>
                   <StatusBadge status={c.status} />
-                  {c.is_emergency && <EmergencyBadge />}
+                  {c.is_emergency && (c.by_mistake ? <MistakeBadge /> : <EmergencyBadge />)}
                   {c.waiting_too_long && <WaitingBadge />}
                   <span className="ml-auto text-muted-foreground">{ago(c.created_at)}</span>
                 </Link>

@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..deps import Db, limiter
-from ..models import Contact, Faq, Organization, Report, UiText
+from ..models import Contact, Faq, HelpCenter, Organization, Report, UiText
 from ..realtime import hub
 from ..schemas import (
-    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, OwnReport, OwnReportEdit, OwnReportIn, OwnReportLink,
+    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, MistakeIn, OwnReport, PublicCenter, OwnReportEdit, OwnReportIn, OwnReportLink,
     PublicContact, PublicFaq, PublicSettings, ReportIn,
 )
 from ..security import decrypt, dummy_hash, encrypt, hash_owner_key, hash_pin, utcnow, verify_pin
@@ -42,6 +42,14 @@ async def contacts(request: Request, db: Db) -> list[PublicContact]:
         .order_by(Organization.is_default.desc(), Contact.is_emergency_sms.desc(), Contact.label)
     )
     return [PublicContact.model_validate(r) for r in rows]
+
+
+@router.get("/centers")
+@limiter.limit("60/minute")
+async def centers(request: Request, db: Db) -> list[PublicCenter]:
+    """One Stop Centers. The phone works out the distance itself, so her place is not sent here."""
+    rows = await db.scalars(select(HelpCenter).where(HelpCenter.is_active).order_by(HelpCenter.name))
+    return [PublicCenter.model_validate(r) for r in rows]
 
 
 @router.get("/faqs")
@@ -106,6 +114,17 @@ async def emergency(request: Request, body: EmergencyIn, db: Db) -> CaseCodeOut:
     if is_new:
         await hub.to_all({"type": "emergency", "alert": emergency_out(report).model_dump(mode="json")})
     return CaseCodeOut(case_code=report.case_code)
+
+
+@router.post("/emergency/mistake", status_code=204)
+@limiter.limit("20/minute")
+async def pressed_by_mistake(request: Request, body: MistakeIn, db: Db) -> None:
+    """Stops the alarm. The case stays, because someone else may have made her press this."""
+    report, is_new = await cases.pressed_by_mistake(db, body.client_ref)
+    if report is None:
+        raise HTTPException(404, "case_not_found")
+    if is_new:
+        await hub.to_all({"type": "emergency_mistake", "id": str(report.id), "case_code": report.case_code})
 
 
 async def _by_pin(db, case_code: str, pin: str) -> Report:

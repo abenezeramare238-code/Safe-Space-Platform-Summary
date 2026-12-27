@@ -13,7 +13,7 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Contact, Faq, KnowledgeBaseEntry, Organization
+from ..models import Contact, Faq, HelpCenter, KnowledgeBaseEntry, Organization
 
 # Always sent when there is room, whatever she asks about.
 PRIORITY = {"hotline": 0, "safety": 1, "app_help": 2, "law": 3, "service": 4, "reference_case": 5}
@@ -37,6 +37,19 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"\w+", text.lower()) if len(w) > 2}
 
 
+def _center(c: HelpCenter, language: str) -> Passage:
+    """What the admin wrote about a One Stop Center. The model answers in Amharic, so both names help it."""
+    lines = [f"Name: {c.name}" + (f" / {c.name_am}" if c.name_am else ""),
+             f"Address: {c.address}" + (f" / {c.address_am}" if c.address_am else ""),
+             f"Phone: {c.phone}" if c.phone else "Phone: not known. A caseworker can help her to reach it.",
+             *(f"Note: {n}" for n in (c.note, c.note_am) if n),
+             "One Stop Center for women who suffered violence: medical treatment, counselling, police and legal help in one place. "
+             "In this app: press Nearest help on the home page to call or see the way.",
+             "ጥቃት ለደረሰባቸው ሴቶች ሕክምና፣ የምክር አገልግሎት፣ የፖሊስና የሕግ እርዳታ በአንድ ቦታ። በመተግበሪያው መነሻ ገጽ ላይ በአቅራቢያ ያለ እርዳታ የሚለውን ተጫኚ።"]
+    name = c.name if language == "en" else c.name_am or c.name
+    return Passage("one_stop_center", f"One Stop Center: {name}", "\n".join(lines))
+
+
 class CuratedRetriever:
     def __init__(self, max_chars: int = 24000):
         self.max_chars = max_chars
@@ -56,6 +69,9 @@ class CuratedRetriever:
             .where(Contact.is_active)
         )).all()
 
+        centers = (await db.scalars(
+            select(HelpCenter).where(HelpCenter.is_active).order_by(HelpCenter.name))).all()
+
         wanted = _words(query)
 
         def rank(row: KnowledgeBaseEntry) -> tuple:
@@ -69,6 +85,8 @@ class CuratedRetriever:
                     ", ".join(filter(None, [c.phone, c.telegram and f"Telegram {c.telegram}"])))
             for c, org in contacts
         ]
+        # Near the front, so there is always room for them.
+        passages += [_center(c, preferred) for c in centers]
         # Her language first, then the FAQs, then the other language while there is room.
         passages += [Passage(r.category, r.title, r.content) for r in ranked if r.language == preferred]
         passages += [Passage("faq", f.question, f.answer) for f in faqs]

@@ -14,6 +14,8 @@ export interface CaseRow {
   id: string; case_code: string; status: Status; is_emergency: boolean;
   assigned_to: string | null; assigned_name: string | null; created_at: string; updated_at: string;
   waiting_too_long: boolean;
+  /** She pressed "by mistake" in the app */
+  by_mistake: boolean;
 }
 export interface HistoryRow {
   id: string; action: string; actor_name: string | null; from_status: Status | null;
@@ -47,6 +49,10 @@ export interface SystemSettings extends PublicSettings {
 export interface Contact {
   id: string; label: string; phone: string | null; telegram: string | null;
   is_emergency_sms: boolean; is_active: boolean;
+}
+export interface Center {
+  id: string; name: string; name_am: string | null; address: string; address_am: string | null; phone: string | null;
+  note: string | null; note_am: string | null; coordinates: string | null; is_active: boolean;
 }
 export interface Faq { id: string; language: Language; question: string; answer: string; is_active: boolean }
 export const CATEGORIES = {
