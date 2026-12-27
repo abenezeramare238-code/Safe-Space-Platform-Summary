@@ -39,6 +39,7 @@ End with one line that holds exactly one of these:
 [[OFF_TOPIC]]     her message has nothing to do with this app
 
 Add [[DANGER]] if she may be in danger now or may hurt herself; first tell her that she can press the red Emergency button.
+Add [[CENTER]] if she is hurt or ill because of violence, was raped, or wants treatment, counselling or someone to talk to about it; then tell her the name, address and phone number of a One Stop Center from the passages, and name that passage under SOURCES. Say where to get treatment. Never say what medicine to take.
 Add [[REPORT]] if she has described violence or abuse; then gently ask whether she would like to report it. If she has said no, do not add it.
 
 VERIFIED INFORMATION
@@ -74,6 +75,16 @@ _DANGER = re.compile(
     r"ሊገድለኝ|ይገድለኛል|እገድልሻለሁ|ሊገድሉኝ|እየመታኝ|ድረሱልኝ|ቢላ|ሽጉጥ|እየደማ|ደም እየፈሰሰ|አንቆ|ራሴን ላጠፋ|ራሴን ማጥፋት|መሞት እፈልጋለሁ",
     re.IGNORECASE,
 )
+# Wounds, sickness, rape, pregnancy, or a wish for counselling. Showing a center once too often does no harm.
+_NEEDS_CENTER = re.compile(
+    r"counsel|therap|psycholog|psychiatr|trauma|depress|nightmare|can(no|')t sleep|\bdoctor|hospital|clinic|medic(al|ine)|treatment|"
+    r"\b(rape[ds]?|raping)\b|sexual(ly)? (assault|abuse|violence)|forced me to have sex|\bhiv\b|pregnan|injur|\bwound|bleed|bruise|"
+    r"broke my|\bburn(ed|t)\b|\bhurts?\b|\bpain|one[- ]stop|"
+    r"የምክር አገልግሎት|ምክር አገልግሎት|የሥነ ልቦና|የስነ ልቦና|ሳይኮሎ|አእምሮ|ጭንቀት|ሐኪም|ሀኪም|ሆስፒታል|ክሊኒክ|ሕክምና|ህክምና|መድኃኒት|መድሃኒት|"
+    r"ደፈረ|አስገድዶ|መደፈር|ተደፈር|ኤች አይ ቪ|እርግዝና|አረገዝ|ቆስ[ልያዬ]|ቁስል|እየደማ|ደማኝ|ደም (እየ)?ፈሰሰ|ደም እየፈሰ|ሕመም|ህመም|አመመ|ያመኛል|ተጎዳ|ጉዳት ደረሰ|ተሰበረ|አቃጠለ|አንድ ማዕከል",
+    re.IGNORECASE,
+)
+_PHONE = re.compile(r"\+?\d[\d ()/-]{5,}\d")
 _MARKER = re.compile(r"\[\[\s*([A-Z_]+)([\s:\d,]*)\]\]", re.IGNORECASE)
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _LIST_NUMBER = re.compile(r"^\s*\d+[.)]\s", re.MULTILINE)
@@ -82,6 +93,21 @@ _ARTICLE = re.compile(r"አንቀጽ|\barticle\b", re.IGNORECASE)
 
 def looks_dangerous(*texts: str) -> bool:
     return any(_DANGER.search(t) for t in texts)
+
+
+def needs_center(*texts: str) -> bool:
+    return any(_NEEDS_CENTER.search(t) for t in texts)
+
+
+def _plain_phone(number: str) -> str:
+    """+251 46 221 1661 and 046-221-1661 are the same number."""
+    digits = re.sub(r"\D", "", number)
+    return digits.removeprefix("251") if digits.startswith("251") and len(digits) > 10 else digits.removeprefix("0")
+
+
+def _without_known_phones(text: str, known: set[str]) -> str:
+    """Takes out phone numbers that stand in the passages, however they are spaced. Any other number stays to be judged."""
+    return _PHONE.sub(lambda m: " " if _plain_phone(m[0]) in known else m[0], text)
 
 
 def take_markers(reply: str) -> tuple[str, set[str], list[int]]:
@@ -118,8 +144,10 @@ def check(reply: str, passages: list[Passage], her_words: str) -> tuple[str, lis
         if any(not 1 <= n <= len(passages) for n in cited):
             return "not_found", []
         used = [passages[n - 1] for n in dict.fromkeys(cited)]
-        allowed = _numbers(" ".join(p.render() for p in used)) | _numbers(her_words)
-        return ("ok", used) if _numbers(text) <= allowed else ("not_found", [])
+        source = " ".join(p.render() for p in used)
+        phones = {_plain_phone(n) for n in _PHONE.findall(source)}
+        allowed = _numbers(source) | _numbers(her_words)
+        return ("ok", used) if _numbers(_without_known_phones(text, phones)) <= allowed else ("not_found", [])
     if "LISTEN" in markers and len(text) <= 700 and not _ARTICLE.search(text) \
             and _numbers(text) <= _numbers(her_words):
         return "ok", []
@@ -162,6 +190,9 @@ async def chat(
         "sources": [p.title for p in used if p.category != "reference_case"],
         "from_knowledge_base": bool(used),
         "show_emergency": "DANGER" in markers or looks_dangerous(message, model_text),
+        "show_centers": verdict != "off_topic" and (
+            "CENTER" in markers or needs_center(message, model_text)
+            or any(p.category == "one_stop_center" for p in used)),
         "offer_report": "REPORT" in markers and verdict != "off_topic",
     }
 

@@ -7,7 +7,7 @@ import { Button, Icon, type IconName } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { ease, themed, useTheme, type Touch } from '@/lib/theme';
 
-export type SpotName = 'emergency' | 'exit' | 'advisor' | 'report' | 'case' | 'language' | 'look' | 'settings';
+export type SpotName = 'emergency' | 'exit' | 'centers' | 'advisor' | 'report' | 'case' | 'language' | 'look' | 'settings';
 export interface GuideStep { spot: SpotName; icon: IconName; title: string; body: string }
 interface Found { view: RefObject<View | null>; copy: ReactNode }
 export type Spots = Map<SpotName, Found>;
@@ -62,7 +62,7 @@ export function Guide({ steps, spots, page, onEnd }: { steps: GuideStep[]; spots
     if (!box) return null;
     // On a small phone a button may be under the menu. Buttons in the bars themselves do not move.
     const hidden = box.y + box.height - (origin.y + origin.height - 100);
-    const moves = ['emergency', 'advisor', 'report', 'case'].includes(steps[index].spot);
+    const moves = ['emergency', 'centers', 'advisor', 'report', 'case'].includes(steps[index].spot);
     // With no room for the text over or under the button, the button goes up, right below the top bar.
     const over = box.y - origin.y;
     const cramped = over < 330 && origin.height - over - box.height < 300;

@@ -107,6 +107,7 @@ Under **Caseworkers**, both end the person's sign-in at once and send their open
 ### Settings (admin)
 
 - **System:** platform name and tagline, YouTube tutorial link, police number, AI advisor on or off, voice on or off, when a new case counts as waiting too long, the usual invitation expiry, and whether email and the AI key are set up.
+- **One Stop Centers** (its own page in the menu): name, phone, address, map place and a short note for each center, in English and Amharic. The app shows them under Nearest help, and the AI advisor gives them to women who need treatment or counselling.
 - **Contacts:** the numbers and Telegram names shown in the app, and who receives emergency SMS.
 - **Sidama:** every text of the app in Sidaamu Afoo. Addis AI translates them by itself when the backend starts with a key. Correct them here; a corrected text is never overwritten. Sidama Help questions are under **Questions**.
 
@@ -136,9 +137,26 @@ eas build --platform android --profile preview   # gives an APK to install
 
 Use an **https** address for real use. For a test on your own Wi-Fi, an `http://YOUR-IP:8000` address also works: the build then allows plain http. Change `com.example.calculator` in `mobile/app.json` first.
 
+### An emergency pressed by mistake
+
+After an alert the app offers **I pressed it by mistake**, on the same page and for one hour on the home page. She confirms once. The alarm then stops on every dashboard, and if the SMS went by itself, a second SMS says that it was a mistake.
+
+The case is not deleted. Caseworkers see it with the mark **Pressed by mistake** and either press **Cancel this alert** or take the case and follow it up, because someone else could have made her press the button. Such alerts do not count in the response times.
+
+### Nearest help
+
+The page lists the One Stop Centers with Call and Show the way. The phone works out the distance itself, only if she allowed location at first use, and never sends her place to us. The list is saved for use without internet.
+
+Two centers are there from the start. **Call and confirm both before real use:**
+
+| Center | What is public | Where from |
+| --- | --- | --- |
+| Adare General Hospital | Main number 046 221 1661. We found no public page that confirms a One Stop Center there | adaregeneralhospital.com |
+| Hawassa University Comprehensive Specialized Hospital | It has a One Stop Center. No reliable number was found, so the phone is empty | etd.hu.edu.et, bvgh.org (map place) |
+
 ### Automatic emergency SMS (Android)
 
-In the installed app, set-up asks once whether the emergency SMS may go by itself. If she allows it, then without internet the app sends her location as soon as she confirms the emergency. If she refuses, or the network does not take the message, the messages app opens with the text ready, as before. She can change this in the app's Settings.
+In the installed app, set-up asks once whether the emergency SMS may go by itself. If she allows it, the app sends her location by SMS as soon as she confirms the emergency, **with or without internet**. With internet the dashboards ring as well. If she refuses, or the network does not take the message, the messages app opens with the text ready. She can change this in the app's Settings.
 
 - **Android 15 and newer** hide the SMS permission from apps that did not come from Google Play. The app then shows the steps: open the app's page in the phone settings, press the three dots (or scroll down), choose **Allow restricted settings**, then Permissions, SMS, **Allow**. It starts to work as soon as she returns. The menu differs a little between phones.
 - On a phone with two SIM cards it uses the SIM chosen for SMS, or the main SIM.
@@ -164,7 +182,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 3. Sign in to the dashboard as both caseworkers in two browsers, then press Emergency on the phone. Both sound the alarm until one responds.
 4. The guide starts by itself the first time. Press Guide on the home page to see it again: it circles the main buttons one by one. The practice tour is under Settings, Support and contact, See how it works. A video link from the dashboard's Settings appears in the app under Settings, Support and contact.
 5. Ask the advisor something unrelated, such as a recipe. It declines.
-6. Turn off Wi-Fi and mobile data and press Emergency. The SMS goes by itself (installed app, if allowed) or the messages app opens with the number and place filled in.
+6. Press Emergency with internet, then I pressed it by mistake: the alarm rings and stops. Then turn off Wi-Fi and mobile data and press Emergency again. The SMS goes by itself (installed app, if allowed) or the messages app opens with the number and place filled in.
 7. Leave the app in English and speak Amharic to the advisor. It writes Amharic and answers in Amharic.
 
 **The Police 991 button is real.** Do not press it in a demo.
@@ -172,7 +190,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 ## 3. Tests
 
 ```bash
-docker compose exec backend python -m pytest -p no:cacheprovider   # 104 tests, uses its own temporary database
+docker compose exec backend python -m pytest -p no:cacheprovider   # 111 tests, uses its own temporary database
 cd mobile && npm test                                              # calculator, PIN, SMS, language and chat logic (Node 22.18+)
 cd mobile && npm run typecheck
 cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
@@ -279,6 +297,7 @@ The dashboard is then at `https://your-domain` and the backend at `https://your-
 - **Amharic:** the app text, FAQs, legal summaries and danger words were not written by a native speaker. Have one review all of them.
 - **Sidama:** the texts are machine translations. A Sidama speaker must read them under Settings, Sidama, emergency and consent texts first.
 - **Hotlines:** 7711 and 991 came from UNFPA and UK government pages. Call them. No confirmed Hawassa-specific number was found, so none is included.
+- **One Stop Centers:** call each one, confirm that it helps adult women, and add the direct number and opening hours.
 - **Contacts:** replace every DEMO number. The emergency SMS number must be a mobile that someone watches day and night.
 - **Tutorial video:** add the YouTube link in Settings. Choose a neutral title and picture, because it can stay in her YouTube history.
 
@@ -318,7 +337,7 @@ The dashboard is then at `https://your-domain` and the backend at `https://your-
 Checked on 26 December 2026, on Linux.
 
 **Run and passed**
-- All 104 backend tests on a real PostgreSQL 16, including the ones the brief lists.
+- All 111 backend tests on a real PostgreSQL 16, including the ones the brief lists.
 - Database migration, demo data, dashboard type check, lint and production build.
 - The dashboard in Chromium against the live API: the Sidama page, a report without a name, a report she changed in the app, both overviews, the graphs, the PDF, announcements to one and to all, closing and reopening a case, every alarm sound, an uploaded alarm sound and the siren when it cannot be loaded, deleting a caseworker, light and dark, computer and phone width, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
 - The database update, on data made by the first version.

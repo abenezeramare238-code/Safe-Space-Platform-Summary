@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { EmergencyBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
+import { EmergencyBadge, MistakeBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { FormError } from "@/components/field";
 import { Pager, usePages } from "@/components/pager";
 import { PageTitle } from "@/components/shell";
@@ -52,7 +52,7 @@ function RowMenu({ row, onChanged }: { row: CaseRow; onChanged: () => void }) {
     onChanged();
   }
   // An emergency nobody has answered is taken with "I am responding", not here.
-  const free = !row.assigned_to && row.status !== "Closed" && !(row.is_emergency && row.status === "New");
+  const free = !row.assigned_to && row.status !== "Closed" && !(row.is_emergency && row.status === "New" && !row.by_mistake);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -130,7 +130,7 @@ export function CaseList({ closed = false }: { closed?: boolean }) {
                   <span className="flex flex-wrap items-center gap-2">
                     <Link href={`/cases/${c.id}`} className="font-semibold underline-offset-4 lg:min-w-24 hover:underline"
                       onClick={(e) => e.stopPropagation()}>{c.case_code}</Link>
-                    {c.is_emergency && <EmergencyBadge />}
+                    {c.is_emergency && (c.by_mistake ? <MistakeBadge /> : <EmergencyBadge />)}
                     {c.waiting_too_long && <WaitingBadge />}
                   </span>
                 </TableCell>

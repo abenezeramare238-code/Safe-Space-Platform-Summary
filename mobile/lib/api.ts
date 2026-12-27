@@ -8,11 +8,16 @@ export type Status = 'New' | 'Accepted' | 'In progress' | 'Referred' | 'Closed';
 export interface Contact {
   id: string; label: string; phone: string | null; telegram: string | null; is_emergency_sms: boolean;
 }
+/** A One Stop Center: treatment, counselling, police and legal help in one place. */
+export interface Center {
+  id: string; name: string; name_am: string | null; address: string; address_am: string | null;
+  phone: string | null; note: string | null; note_am: string | null; latitude: number | null; longitude: number | null;
+}
 export interface Faq { id: string; language: Language; question: string; answer: string }
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface ChatReply {
   reply: string; reply_language: Language; model_user_text: string; model_reply_text: string;
-  show_emergency: boolean; offer_report: boolean; sources: string[];
+  show_emergency: boolean; offer_report: boolean; show_centers: boolean; sources: string[];
 }
 export interface AppSettings {
   platform_name: string; tutorial_url: string | null; police_phone: string | null;
@@ -40,7 +45,7 @@ function baseUrl(): string {
 
 /** status 0 means that no answer arrived: no internet, or the server is unreachable. */
 export class ApiError extends Error {
-  constructor(public status: number, public fields: string[] = [], public showEmergency = false) {
+  constructor(public status: number, public fields: string[] = [], public showEmergency = false, public showCenters = false) {
     super(`request failed (${status})`);
   }
 }
@@ -63,7 +68,7 @@ async function request(path: string, body?: unknown, timeout = 20_000): Promise<
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, data.fields, data.detail?.show_emergency === true);
+    throw new ApiError(response.status, data.fields, data.detail?.show_emergency === true, data.detail?.show_centers === true);
   }
   return response;
 }
@@ -85,11 +90,14 @@ async function transcribeInBrowser(address: string, uri: string): Promise<Heard>
 
 export const api = {
   contacts: () => json<Contact[]>('/reports/contacts'),
+  centers: () => json<Center[]>('/reports/centers'),
   sidama: () => json<Record<string, string>>('/reports/texts?language=sid'),
   settings: () => json<AppSettings>('/reports/app-settings'),
   faqs: (language: Language) => json<Faq[]>(`/reports/faqs?language=${language}`),
   report: (body: ReportBody) => json<{ case_code: string }>('/reports', body, 30_000),
   emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
+  /** Stops the alarm of an alert that this phone sent. */
+  mistake: async (client_ref: string) => { await request('/reports/emergency/mistake', { client_ref }, 10_000); },
   lookup: (case_code: string, pin: string) => json<CaseStatus>('/reports/lookup', { case_code, pin }),
   openMine: (case_code: string, owner_key: string) => json<OwnReport>('/reports/mine', { case_code, owner_key }),
   /** For a report from an older version: its code and PIN give it this phone's key. */

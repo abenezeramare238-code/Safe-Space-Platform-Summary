@@ -149,7 +149,7 @@ class Report(IdMixin, Base):
         CheckConstraint(_in("status", STATUSES), name="ck_report_status"),
         Index("ix_reports_org_status", "organization_id", "status"),
         Index("ix_reports_open_emergency", "created_at",
-              postgresql_where=text("is_emergency AND acknowledged_at IS NULL")),
+              postgresql_where=text("is_emergency AND acknowledged_at IS NULL AND mistake_at IS NULL")),
     )
 
     case_code: Mapped[str] = mapped_column(String(16), unique=True)
@@ -171,6 +171,8 @@ class Report(IdMixin, Base):
     location_is_last_known: Mapped[bool] = mapped_column(Boolean, default=False)
     acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_users.id"))
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # She said in the app that she pressed the button by mistake. The alarm stops, the case stays.
+    mistake_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Random id from the phone, so a retry after a dropped reply is not a second case.
     client_ref: Mapped[uuid.UUID | None] = mapped_column(unique=True)
     # SHA-256 of a random key that only her phone holds. It opens her own report for reading and editing.
@@ -207,6 +209,28 @@ class Contact(IdMixin, Base):
     telegram: Mapped[str | None] = mapped_column(String(64))
     is_emergency_sms: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class HelpCenter(IdMixin, Base):
+    """A One Stop Center: treatment, counselling, police and legal help in one place. Kept by the admin."""
+
+    __tablename__ = "help_centers"
+
+    name: Mapped[str] = mapped_column(String(160))
+    name_am: Mapped[str | None] = mapped_column(String(160))
+    address: Mapped[str] = mapped_column(String(300))
+    address_am: Mapped[str | None] = mapped_column(String(300))
+    phone: Mapped[str | None] = mapped_column(String(32))
+    # Opening hours, which door, whom to ask for.
+    note: Mapped[str | None] = mapped_column(String(300))
+    note_am: Mapped[str | None] = mapped_column(String(300))
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    @property
+    def coordinates(self) -> str | None:
+        return None if self.latitude is None else f"{self.latitude}, {self.longitude}"
 
 
 class Faq(IdMixin, Base):

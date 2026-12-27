@@ -13,7 +13,7 @@ export function Contacts() {
         { name: "label", label: "Name shown in the app", kind: "text", maxLength: 160 },
         { name: "phone", label: "Phone", kind: "text", optional: true, hint: "With country code, for example +251..." },
         { name: "telegram", label: "Telegram username", kind: "text", optional: true },
-        { name: "is_emergency_sms", label: "Receives emergency SMS", kind: "switch", hint: "Used when her phone has no internet. Must be a mobile that someone watches." },
+        { name: "is_emergency_sms", label: "Receives emergency SMS", kind: "switch", hint: "Gets her location by SMS for every emergency, with or without internet. Must be a mobile that someone watches." },
         { name: "is_active", label: "Shown in the app", kind: "switch" },
       ]}
       blank={{ label: "", phone: "", telegram: "", is_emergency_sms: false, is_active: true }}

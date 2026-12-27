@@ -113,7 +113,7 @@ async def test_danger_brings_up_emergency_help_even_if_the_ai_is_down(world, ano
     failed = await anon.post("/ai/chat", json=body)
     assert failed.status_code == 503
     assert failed.json()["detail"] == {
-        "code": "ai_unavailable", "reason": "timeout", "show_emergency": danger}
+        "code": "ai_unavailable", "reason": "timeout", "show_emergency": danger, "show_centers": False}
 
 
 async def test_report_draft(world, anon, addis):

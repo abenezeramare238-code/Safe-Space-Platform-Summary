@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { CenterList } from '@/components/center-list';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
 import { Recorder } from '@/components/recorder';
 import { Body, Button, Card, Choices, Icon, Note, Screen, Title, Working } from '@/components/ui';
@@ -16,7 +17,7 @@ import { ease, lift, radius, themed, useTheme, type Touch } from '@/lib/theme';
 import { useVoice } from '@/lib/use-voice';
 
 export default function Advisor() {
-  const { t, language, contacts, faqs, settings } = useApp();
+  const { t, language, contacts, faqs, settings, centers } = useApp();
   const styles = useStyles();
   const { color } = useTheme();
   const emergency = useEmergency();
@@ -26,7 +27,7 @@ export default function Advisor() {
   const [heard, setHeard] = useState<Partial<Record<Language, string>> | null>(null);
   const [spoken, setSpoken] = useState<Language | null>(null);
   const [thinking, setThinking] = useState(false);
-  const [failure, setFailure] = useState<{ offline: boolean; danger: boolean } | null>(null);
+  const [failure, setFailure] = useState<{ offline: boolean; danger: boolean; centers: boolean } | null>(null);
   const { voice, seconds, note, setNote, start, pause, finish } = useVoice((result) => {
     setText(result.text);
     setSpoken(result.language);
@@ -64,12 +65,12 @@ export default function Advisor() {
       const r = await api.chat(message, asked, toHistory(before, 12));
       save([...before, { ...mine, modelText: r.model_user_text }, {
         id: Crypto.randomUUID(), role: 'assistant', text: r.reply, language: r.reply_language, modelText: r.model_reply_text,
-        sources: r.sources, offerReport: r.offer_report, danger: r.show_emergency,
+        sources: r.sources, offerReport: r.offer_report, danger: r.show_emergency, centers: r.show_centers,
         untranslated: r.reply_language !== asked,
       }]);
     } catch (e) {
       const error = e instanceof ApiError ? e : new ApiError(0);
-      if (here.current) setFailure({ offline: error.status === 0, danger: error.showEmergency });
+      if (here.current) setFailure({ offline: error.status === 0, danger: error.showEmergency, centers: error.showCenters });
     }
     if (here.current) setThinking(false);
   }
@@ -88,6 +89,13 @@ export default function Advisor() {
     } catch { ended(); if (here.current) setNote(t.playFailed); }
   }
 
+  const helpNear = (
+    <View style={{ gap: 10 }}>
+      <Body style={{ fontWeight: '700' }}>{t.nearestChat}</Body>
+      <CenterList brief />
+      <Button small kind="soft" icon="map-marker-radius-outline" label={t.nearestAll} onPress={() => router.push('/nearest')} />
+    </View>
+  );
   const canReport = !!messages?.some((m) => m.role === 'user' && m.modelText);
   const last = messages?.at(-1);
   const waitingForRetry = failure && last?.role === 'user';
@@ -152,6 +160,7 @@ export default function Advisor() {
               )}
               {m.untranslated && <Note>{t.amharicOnly}</Note>}
             </View>
+            {m.centers && centers.length > 0 && helpNear}
             {m.offerReport && m === last && declined !== m.id && (
               <Card>
                 <Body style={{ fontWeight: '700' }}>{t.askReport}</Body>
@@ -180,6 +189,7 @@ export default function Advisor() {
         {canReport && !thinking && !failure && !(last?.offerReport && declined !== last.id) && (
           <Button kind="soft" icon="file-document-edit-outline" label={t.reportThis} onPress={() => router.push('/guided-report')} />
         )}
+        {failure?.centers && centers.length > 0 && helpNear}
         {/* Last, because the list opens at its end: help must be in view. */}
         {failure?.danger && (
           <Card tone="sos">

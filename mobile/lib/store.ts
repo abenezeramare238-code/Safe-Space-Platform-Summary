@@ -23,7 +23,7 @@ const DIR = `${FileSystem.documentDirectory}d/`;
  * but a PIN is still in the Keychain, the app was reinstalled and starts clean.
  */
 const MARKER = `${DIR}m`;
-const FILES = { chat: 'a', contacts: 'b', cases: 'c', settings: 'e', remote: 'f', appearance: 'g', guided: 'h' } as const;
+const FILES = { chat: 'a', contacts: 'b', cases: 'c', settings: 'e', remote: 'f', appearance: 'g', guided: 'h', alert: 'i', centers: 'j' } as const;
 export type Sealed = keyof typeof FILES;
 
 // A six-digit PIN has only a million values, so the real protection is that this

@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Spot, type GuideStep } from '@/components/guide';
-import { useEmergency } from '@/components/help';
+import { AlertCard, useEmergency } from '@/components/help';
 import { Button, Icon, Note, Screen, Title, type IconName } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import * as store from '@/lib/store';
@@ -39,6 +39,7 @@ export default function Home() {
     const all: (GuideStep | false)[] = [
       { spot: 'emergency', icon: 'alert', title: t.emergency, body: t.guideEmergency },
       { spot: 'exit', icon: 'exit-to-app', title: t.exit, body: t.guideExit },
+      { spot: 'centers', icon: 'map-marker-radius-outline', title: t.nearest, body: t.guideNearest },
       settings.advisor_enabled && { spot: 'advisor', icon: 'message-text-outline', title: t.advisor, body: t.guideAdvisor },
       { spot: 'report', icon: 'file-document-edit-outline', title: t.contact, body: t.guideReport },
       { spot: 'case', icon: 'folder-heart-outline', title: t.myCase, body: t.guideCase },
@@ -76,7 +77,9 @@ export default function Home() {
         <Text style={styles.emergencySub}>{t.emergencySub}</Text>
       </Pressable>
       </Spot>
+      <AlertCard onMistake={emergency.mistake} />
       <View style={{ flexDirection: row ? 'row' : 'column', flexWrap: row ? 'wrap' : 'nowrap', gap: 12 }}>
+        {tile('centers', { icon: 'map-marker-radius-outline', title: t.nearest, sub: t.nearestSub, href: '/nearest' })}
         {settings.advisor_enabled && tile('advisor', { icon: 'message-text-outline', title: t.advisor, sub: t.advisorSub, href: '/advisor' })}
         {tile('report', { icon: 'file-document-edit-outline', title: t.contact, sub: t.contactSub, href: '/contact' })}
         {tile('case', { icon: 'folder-heart-outline', title: t.myCase, sub: t.myCaseSub, href: '/my-case' })}

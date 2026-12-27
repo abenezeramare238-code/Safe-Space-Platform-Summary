@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   already_assigned: "A coworker already has this case.",
   already_acknowledged: "A coworker has already responded.",
   acknowledge_the_alert_first: "Respond to the emergency alert first.",
+  not_a_mistake: "This alert was already cancelled, or she did not call it a mistake.",
   not_a_coworker: "That person is no longer available. Choose someone else.",
   audio_too_large: "The file is too large. The limit is 3 MB.",
   not_an_audio_file: "This is not an audio file that can be used. Try an MP3 or WAV file.",
@@ -27,7 +28,7 @@ export class ApiError extends Error {
     super(
       MESSAGES[code] ??
         (fields?.length
-          ? `Check: ${fields.map((f) => f.replaceAll("_", " ")).join(", ")}.`
+          ? `Check: ${fields.map((f) => (f === "coordinates" ? "the place on the map needs two numbers with a comma, like 7.0273, 38.4656" : f.replaceAll("_", " "))).join(", ")}.`
           : status >= 500
             ? "The server did not answer. Try again in a moment."
             : "That did not work. Try again."),

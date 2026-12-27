@@ -26,9 +26,9 @@ async def _require(db: Db, *, voice: bool = False) -> None:
         raise AddisError("turned_off")
 
 
-def _unavailable(exc: AddisError, show_emergency: bool = False) -> HTTPException:
+def _unavailable(exc: AddisError, show_emergency: bool = False, show_centers: bool = False) -> HTTPException:
     return HTTPException(503, {"code": "ai_unavailable", "reason": exc.code,
-                               "show_emergency": show_emergency})
+                               "show_emergency": show_emergency, "show_centers": show_centers})
 
 
 @router.post("/chat")
@@ -42,7 +42,7 @@ async def chat(request: Request, body: ChatIn, db: Db) -> ChatOut:
         ))
     except AddisError as exc:
         # Even with the AI down, a message that sounds urgent brings up emergency help.
-        raise _unavailable(exc, advisor.looks_dangerous(body.message)) from exc
+        raise _unavailable(exc, advisor.looks_dangerous(body.message), advisor.needs_center(body.message)) from exc
 
 
 @router.post("/report-draft")

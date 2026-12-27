@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { api, type AppSettings, type Contact, type Faq, type Language } from './api';
+import { api, type AppSettings, type Center, type Contact, type Faq, type Language } from './api';
 import { removeLeftovers, stopAll } from './audio';
 import { askForSms, smsAllowed } from './auto-sms';
+import type { Alert } from './emergency';
 import { applyLook, DEFAULT_LOOK, type Look } from './looks';
 import * as store from './store';
 import { stringsFor, type Strings } from './strings';
@@ -25,12 +26,16 @@ interface AppValue {
   language: Language;
   t: Strings;
   contacts: Contact[];
+  /** One Stop Centers, kept by the admin and saved for use without internet */
+  centers: Center[];
   cases: SavedCase[];
+  /** The last emergency alert, while she can still say that it was a mistake */
+  lastAlert: Alert | null;
+  setLastAlert: (alert: Alert | null) => void;
   /** Set by the admin, saved for use without internet */
   settings: AppSettings;
   faqs: Faq[];
   look: Look;
-  /** She let the app send the emergency SMS by itself */
   /** She wants it and the phone allows it */
   autoSms: boolean;
   /** She wants it, but the phone does not allow it yet */
@@ -65,6 +70,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState<boolean | null>(null);
   const [language, setLanguageState] = useState<Language>('am');
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [centers, setCenters] = useState<Center[]>([]);
+  const [lastAlert, setAlertState] = useState<Alert | null>(null);
   const [cases, setCases] = useState<SavedCase[]>([]);
   const [look, setLookState] = useState<Look>(DEFAULT_LOOK);
   const [autoSms, setAutoSmsState] = useState(false); // what she chose
@@ -74,14 +81,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const promptOpen = useRef(false);
 
   const sync = useCallback(async () => {
-    const [contactList, settings, faqs, sidama] = await Promise.all([
+    const [contactList, settings, faqs, sidama, centerList] = await Promise.all([
       api.contacts().catch(() => null), api.settings().catch(() => null), api.faqs(language).catch(() => null),
       language === 'sid' ? api.sidama().catch(() => null) : null,
+      api.centers().catch(() => null),
     ]);
     // An empty list is ignored, so a server mistake cannot wipe the numbers she needs offline.
     if (contactList?.length) {
       setContacts(contactList);
       void store.write('contacts', contactList).catch(() => undefined);
+    }
+    if (centerList) {
+      setCenters(centerList);
+      void store.write('centers', centerList).catch(() => undefined);
     }
     if (settings || faqs || sidama) {
       setRemote((old) => {
@@ -100,11 +112,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const done = await store.isSetUp().catch(() => false);
       void removeLeftovers();
       if (done) {
-        const [choices, savedContacts, savedCases, savedRemote] = await Promise.all([
+        const [choices, savedContacts, savedCases, savedRemote, savedCenters, savedAlert] = await Promise.all([
           store.read<Partial<Choices>>('settings', {}),
           store.read<Contact[]>('contacts', []),
           store.read<SavedCase[]>('cases', []),
           store.read<Remote>('remote', OFFLINE_START),
+          store.read<Center[]>('centers', []),
+          store.read<Alert | null>('alert', null),
         ]);
         setLanguageState(choices.language ?? 'am');
         setLookState(choices.look ?? DEFAULT_LOOK);
@@ -112,6 +126,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setRemote(savedRemote);
         setContacts(savedContacts);
         setCases(savedCases);
+        setCenters(savedCenters);
+        setAlertState(savedAlert);
       }
       setReady(done);
     })();
@@ -180,6 +196,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return open;
   }, [language, look, ready, withoutLocking]);
 
+  const setLastAlert = useCallback((alert: Alert | null) => {
+    setAlertState(alert);
+    void (alert ? store.write('alert', alert) : store.erase('alert')).catch(() => undefined);
+  }, []);
+
   const addCase = useCallback((code: string, key?: string) => {
     setCases((old) => {
       const next = [{ code, at: new Date().toISOString(), key }, ...old.filter((c) => c.code !== code)].slice(0, 20);
@@ -204,14 +225,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const forgetCases = useCallback(async () => { setCases([]); await store.erase('cases'); }, []);
+  const forgetCases = useCallback(async () => { setCases([]); setLastAlert(null); await store.erase('cases'); }, [setLastAlert]);
 
   const value = useMemo<AppValue>(() => ({
-    ready, language, t: stringsFor(language, remote.sidama), contacts, cases, settings: remote.settings,
+    ready, language, t: stringsFor(language, remote.sidama), contacts, centers, cases, lastAlert, setLastAlert, settings: remote.settings,
     // Never show questions in a language she has just switched away from.
     faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms: autoSms && smsOpen, smsBlocked: autoSms && !smsOpen, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
     completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, keepKey, removeCase, forgetCases, sync,
-  }), [ready, language, contacts, cases, remote, look, autoSms, smsOpen, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
+  }), [ready, language, contacts, centers, cases, lastAlert, setLastAlert, remote, look, autoSms, smsOpen, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
     withoutLocking, addCase, keepKey, removeCase, forgetCases, sync]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

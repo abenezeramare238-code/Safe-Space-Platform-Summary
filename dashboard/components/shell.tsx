@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BookOpenTextIcon, ChartBarIcon, ClockCounterClockwiseIcon, FoldersIcon, GearSixIcon, KeyIcon, MegaphoneIcon, QuestionIcon,
+  BookOpenTextIcon, ChartBarIcon, ClockCounterClockwiseIcon, FoldersIcon, GearSixIcon, HospitalIcon, KeyIcon, MegaphoneIcon, QuestionIcon,
   SignOutIcon, SpeakerHighIcon, UserIcon, UsersThreeIcon, type Icon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -22,6 +22,7 @@ const ADMIN_LINKS: Item[] = [
   { href: "/admin", label: "Overview", icon: ChartBarIcon },
   { href: "/admin/partners", label: "Caseworkers", short: "Staff", icon: UsersThreeIcon },
   { href: "/admin/announcements", label: "Announcements", short: "News", icon: MegaphoneIcon },
+  { href: "/admin/centers", label: "One Stop Centers", short: "Centers", icon: HospitalIcon },
   { href: "/admin/faqs", label: "Questions", short: "FAQs", icon: QuestionIcon },
   { href: "/admin/knowledge", label: "Knowledge base", short: "Law", icon: BookOpenTextIcon },
   { href: "/admin/settings", label: "Settings", icon: GearSixIcon },
