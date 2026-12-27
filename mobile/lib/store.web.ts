@@ -9,6 +9,13 @@ const at = (name: string) => `preview.${name}`;
 
 export async function savePin(pin: string): Promise<void> { localStorage.setItem(at('pin'), pin); }
 export async function checkPin(pin: string): Promise<boolean> { return localStorage.getItem(at('pin')) === pin; }
+export async function keepPin(pin: string | null): Promise<void> {
+  if (pin === null) localStorage.removeItem(at('kept')); else localStorage.setItem(at('kept'), pin);
+}
+export async function keptPin(): Promise<string | null> {
+  const kept = localStorage.getItem(at('kept'));
+  return kept && (await checkPin(kept)) ? kept : null;
+}
 export async function isSetUp(): Promise<boolean> { return localStorage.getItem(at('pin')) !== null; }
 export const finishSetup = savePin;
 export async function read<T>(name: Sealed, fallback: T): Promise<T> {

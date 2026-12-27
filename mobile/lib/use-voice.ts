@@ -1,5 +1,6 @@
 import { Audio } from 'expo-av';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { api, ApiError, type Heard } from './api';
 import { useApp } from './app-state';
 import { discard, finishRecording, MAX_RECORDING_SECONDS, pauseRecording, resumeRecording, startRecording, stopAll } from './audio';
@@ -18,6 +19,14 @@ export function useVoice(onHeard: (heard: Heard) => void) {
   useEffect(() => {
     here.current = true;
     return () => { here.current = false; void stopAll(); };
+  }, []);
+
+  // Leaving the app stops the recording. With App lock off this page is still here when she comes back.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') setVoice((now) => (now === 'recording' || now === 'paused' ? 'idle' : now));
+    });
+    return () => subscription.remove();
   }, []);
 
   const finish = useCallback(async () => {

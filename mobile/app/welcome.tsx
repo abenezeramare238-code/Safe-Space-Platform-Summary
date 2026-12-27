@@ -93,7 +93,7 @@ export default function Welcome() {
         {step === 'look' && (
           <>
             <Title>{t.lookTitle}</Title>
-            <Body>{t.lookBody}</Body>
+            <Body>{t.lookAbout}</Body>
             <LookPicker value={look} onChange={setLook} />
             <Button label={t.next} onPress={() => setStep('location')} />
           </>

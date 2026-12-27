@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { ContactList } from '@/components/contact-list';
-import { Group, Row } from '@/components/group';
+import { Group, Row, Toggle } from '@/components/group';
 import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
 import { Popup } from '@/components/popup';
@@ -16,13 +16,13 @@ import * as store from '@/lib/store';
 import { LANGUAGES } from '@/lib/strings';
 import { useTheme } from '@/lib/theme';
 
-type Section = 'support' | 'look' | 'storage' | 'sms';
+type Section = 'support' | 'look' | 'storage' | 'sms' | 'lock';
 /** Full pages: the PIN and the look. Small things open in a popup over the list. */
-type View = 'list' | 'current' | 'new' | 'again' | 'look';
-type Pop = 'contacts' | 'privacy' | 'video' | 'chat' | 'codes';
+type View = 'list' | 'current' | 'new' | 'again' | 'look' | 'lock';
+type Pop = 'contacts' | 'privacy' | 'video' | 'chat' | 'codes' | 'unlock';
 
 export default function Settings() {
-  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, smsBlocked, setAutoSms, settings } = useApp();
+  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, smsBlocked, setAutoSms, settings, appLock, setAppLock } = useApp();
   const { appearance, setAppearance } = useTheme();
   const [draft, setDraft] = useState(look);
   const { color } = useTheme();
@@ -36,6 +36,12 @@ export default function Settings() {
   const go = (to: View, message: string | null = null) => { setProblem(message); setDone(null); setView(to); };
 
   async function onPin(pin: string) {
+    if (view === 'lock') {
+      if (!(await store.checkPin(pin))) return setProblem(t.pinWrong);
+      try { await setAppLock(!appLock); } catch { return setProblem(t.lockFailed); }
+      go('list');
+      return setDone(appLock ? t.lockTurnedOff : t.lockTurnedOn);
+    }
     if (view === 'current') return (await store.checkPin(pin)) ? go('new') : setProblem(t.pinWrong);
     if (view === 'new') {
       if (isGuessable(pin)) return setProblem(t.pinWeak);
@@ -66,10 +72,10 @@ export default function Settings() {
   }
 
   let cover;
-  if (view === 'current' || view === 'new' || view === 'again') {
+  if (view === 'current' || view === 'new' || view === 'again' || view === 'lock') {
     cover = (
       <>
-        <Title>{{ current: t.currentPin, new: t.newPin, again: t.pinAgain }[view]}</Title>
+        <Title>{{ lock: t.currentPin, current: t.currentPin, new: t.newPin, again: t.pinAgain }[view]}</Title>
         {view === 'current' && cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
         <Problem>{problem}</Problem>
         <PinPad key={view} onDone={onPin} />
@@ -79,7 +85,7 @@ export default function Settings() {
     cover = (
       <>
         <Title>{t.lookTitle}</Title>
-        <Note>{t.lookBody}</Note>
+        <Note>{t.lookAbout}</Note>
         <LookPicker value={draft} onChange={setDraft} />
         {canChangeIcon && <Note>{t.lookClose}</Note>}
         <Button label={t.lookSave} onPress={onLook} />
@@ -89,13 +95,20 @@ export default function Settings() {
 
   const close = () => setPop(null);
   const popup = pop && (
-    <Popup title={{ contacts: t.contactsTitle, privacy: t.privacyTitle, video: t.watchVideo, chat: t.clearChat, codes: t.clearCodes }[pop]} onClose={close}>
+    <Popup title={{ contacts: t.contactsTitle, privacy: t.privacyTitle, video: t.watchVideo, chat: t.clearChat, codes: t.clearCodes, unlock: t.lockOffAsk }[pop]} onClose={close}>
       {pop === 'contacts' && <ContactList />}
       {pop === 'privacy' && <Bullets items={t.privacy} icon="shield-check" />}
       {pop === 'video' && (
         <>
           <Body>{t.tutorialBody}</Body>
           <Button icon="play-circle-outline" label={t.tutorialOpen} onPress={() => { close(); void Linking.openURL(settings.tutorial_url!); }} />
+        </>
+      )}
+      {pop === 'unlock' && (
+        <>
+          <Body>{t.lockOffWarning}</Body>
+          <Button kind="soft" icon="lock-open-variant-outline" label={t.lockTurnOff} onPress={() => { close(); go('lock'); }} />
+          <Button label={t.cancel} onPress={close} />
         </>
       )}
       {(pop === 'chat' || pop === 'codes') && (
@@ -139,7 +152,11 @@ export default function Settings() {
           <Note>{t.autoSmsSeen}</Note>
         </Group>
       )}
-      <Button icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
+      <Group icon="lock-outline" title={t.lockTitle} sub={t.lockSub} open={open === 'lock'} onPress={() => toggle('lock')}>
+        <Toggle label={t.lockTitle} on={appLock} onPress={() => (appLock ? show('unlock') : go('lock'))} />
+        <Note>{appLock ? t.lockOnNote : t.lockOffNote}</Note>
+        <Row icon="lock-reset" label={t.changePin} onPress={() => go('current')} />
+      </Group>
     </Screen>
   );
 }

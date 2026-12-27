@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CenterList } from '@/components/center-list';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
 import { Recorder } from '@/components/recorder';
@@ -42,6 +42,12 @@ export default function Advisor() {
     here.current = true;
     void store.read<Message[]>('chat', []).then((saved) => here.current && setMessages(saved));
     return () => { here.current = false; };
+  }, []);
+
+  // Leaving the app silences it, so the button must say Play again.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'background') setSpeaking(null); });
+    return () => subscription.remove();
   }, []);
 
   const save = useCallback((next: Message[]) => {

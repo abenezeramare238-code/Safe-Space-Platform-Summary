@@ -1,7 +1,7 @@
 /**
  * Everything the app keeps on the phone.
  *
- * SecureStore (Keychain / Keystore) holds the PIN hash and one random key.
+ * SecureStore (Keychain / Keystore) holds the PIN hash, one random key and, only while App lock is off, the PIN.
  * All other data goes into files encrypted with that key (XChaCha20-Poly1305).
  * Names are neutral, because file names can be seen on a rooted phone.
  */
@@ -45,6 +45,21 @@ export async function checkPin(pin: string): Promise<boolean> {
   return hashPin(pin, fromBase64(salt)) === hash;
 }
 
+/**
+ * While App lock is off, nobody types the PIN when the app opens, but reports still need it.
+ * So it is kept here. Its presence is also what says that the lock is off: if it cannot be read, the app is locked.
+ */
+export async function keepPin(pin: string | null): Promise<void> {
+  if (pin === null) await SecureStore.deleteItemAsync('k2', OPTIONS);
+  else await SecureStore.setItemAsync('k2', pin, OPTIONS);
+}
+
+/** The kept PIN, or null while App lock is on. */
+export async function keptPin(): Promise<string | null> {
+  const kept = await SecureStore.getItemAsync('k2', OPTIONS).catch(() => null);
+  return kept && (await checkPin(kept)) ? kept : null;
+}
+
 /** True when a PIN exists. Otherwise anything left by an earlier install is erased. */
 export async function isSetUp(): Promise<boolean> {
   const [marker, saved] = await Promise.all([
@@ -54,6 +69,7 @@ export async function isSetUp(): Promise<boolean> {
   if (marker.exists && saved) return true;
   await SecureStore.deleteItemAsync('k0', OPTIONS).catch(() => undefined);
   await SecureStore.deleteItemAsync('k1', OPTIONS).catch(() => undefined);
+  await SecureStore.deleteItemAsync('k2', OPTIONS).catch(() => undefined);
   await FileSystem.deleteAsync(DIR, { idempotent: true });
   return false;
 }

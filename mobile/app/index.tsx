@@ -1,4 +1,4 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme, useWindowDimensions, View } from 'react-native';
@@ -10,7 +10,7 @@ import { calculatorName } from '@/lib/looks';
 import { EMPTY, possiblePin, press, type Key } from '@/lib/calculator';
 
 export default function Calculator() {
-  const { ready, tryUnlock, look } = useApp();
+  const { ready, unlocked, tryUnlock, look } = useApp();
   const [state, setState] = useState(EMPTY);
   const latest = useRef(state);
   const tone = useTone();
@@ -24,17 +24,14 @@ export default function Calculator() {
     latest.current = press(latest.current, key);
     setState(latest.current);
     if (pin) {
-      setTimeout(() => void tryUnlock(pin).then((open) => {
-        if (!open) return;
-        latest.current = EMPTY;
-        setState(EMPTY);
-        router.replace('/home');
-      }), 0);
+      setTimeout(() => void tryUnlock(pin), 0); // when it is right, the page below changes by itself
     }
   }
 
   if (ready === null) return <View style={{ flex: 1, backgroundColor: tone.page }} />;
   if (!ready) return <Redirect href="/welcome" />;
+  // The right PIN was typed, or App lock is off. Exit locks again, so then the calculator stays.
+  if (unlocked) return <Redirect href="/home" />;
 
   return (
     <SafeArea style={{ alignItems: 'center', backgroundColor: tone.page }}>

@@ -101,3 +101,20 @@ test('distance to a center', () => {
   // One hundredth of a degree to the north is 1.11 km anywhere on earth.
   assert.ok(Math.abs(kilometres(hawassa, { ...hawassa, latitude: 7.0721 }) - 1.11) < 0.01);
 });
+
+test('App lock is on until a PIN is kept, and a wrong or old kept PIN leaves it on', async () => {
+  const saved = new Map<string, string>();
+  Object.assign(globalThis, { localStorage: {
+    getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k),
+  } });
+  const store = await import('../lib/store.web.ts');
+  await store.finishSetup('482915');
+  assert.equal(await store.keptPin(), null, 'on after first set-up');
+  await store.keepPin('482915');
+  assert.equal(await store.keptPin(), '482915', 'off: the app opens at once');
+  await store.savePin('739104'); // the PIN changed, but the app stopped before the copy did
+  assert.equal(await store.keptPin(), null, 'on again');
+  await store.keepPin('739104');
+  await store.keepPin(null);
+  assert.equal(await store.keptPin(), null);
+});
