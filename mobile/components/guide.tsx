@@ -7,7 +7,7 @@ import { Button, Icon, type IconName } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { ease, themed, useTheme, type Touch } from '@/lib/theme';
 
-export type SpotName = 'emergency' | 'exit' | 'centers' | 'advisor' | 'report' | 'case' | 'language' | 'look' | 'settings';
+export type SpotName = 'emergency' | 'police' | 'exit' | 'centers' | 'advisor' | 'report' | 'case' | 'language' | 'look' | 'settings';
 export interface GuideStep { spot: SpotName; icon: IconName; title: string; body: string }
 interface Found { view: RefObject<View | null>; copy: ReactNode }
 export type Spots = Map<SpotName, Found>;

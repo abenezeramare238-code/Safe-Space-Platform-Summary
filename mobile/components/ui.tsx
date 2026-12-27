@@ -238,8 +238,11 @@ export function SafeArea({ style, hidden = false, children }: { style?: ViewStyl
   );
 }
 
-export function Screen({ title, back = true, children, cover, footer, scroll = true, nav = true, popup, onBack, guide, onGuideEnd }: {
-  title?: string; back?: boolean; children: ReactNode; cover?: ReactNode; footer?: ReactNode; scroll?: boolean; nav?: boolean;
+export function Screen({ title, back = true, children, cover, footer, float, scroll = true, nav = true, popup, onBack, guide, onGuideEnd }: {
+  title?: string; back?: boolean; children: ReactNode; cover?: ReactNode; footer?: ReactNode;
+  /** A button that stays in the lower right corner, over the page */
+  float?: ReactNode;
+  scroll?: boolean; nav?: boolean;
   /** A <Popup> over the page */
   popup?: ReactNode;
   /** When something is open inside the page, Back closes that first */
@@ -275,9 +278,10 @@ export function Screen({ title, back = true, children, cover, footer, scroll = t
             {cover ? <ScrollView contentContainerStyle={styles.cover} keyboardShouldPersistTaps="handled">{cover}</ScrollView> : (
               <Scroller.Provider value={page}>
                 {scroll
-                  ? <ScrollView ref={page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{heading}{children}</ScrollView>
+                  ? <ScrollView ref={page} contentContainerStyle={[styles.content, !!float && { paddingBottom: 104 }]} keyboardShouldPersistTaps="handled">{heading}{children}</ScrollView>
                   : <View style={styles.fixed}><View style={{ paddingHorizontal: 18 }}>{heading}</View>{children}</View>}
                 {footer}
+                {float && <View pointerEvents="box-none" style={styles.float}>{float}</View>}
               </Scroller.Provider>
             )}
             {popup}
@@ -331,6 +335,7 @@ const useStyles = themed((color) => ({
   exit: { minHeight: 40, borderRadius: 12, borderWidth: 2, backgroundColor: color.exit, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   exitText: { color: color.onExit, fontSize: 15, lineHeight: 21, fontWeight: '800' },
   content: { padding: 18, gap: 16, paddingBottom: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  float: { position: 'absolute', bottom: 12, width: '100%', maxWidth: 960, alignSelf: 'center', alignItems: 'flex-end', paddingHorizontal: 18 },
   fixed: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' },
   cover: { flexGrow: 1, justifyContent: 'center', padding: 22, gap: 16, width: '100%', maxWidth: 620, alignSelf: 'center' },
 }));

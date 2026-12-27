@@ -67,7 +67,7 @@ const en = {
   clearChat: 'Delete my chat', clearChatAsk: 'Delete the whole chat from this phone? This cannot be undone.', clearCodes: 'Delete saved case codes',
   clearCodesAsk: 'Delete the saved case codes? You will need to remember them yourself.', cleared: 'Deleted',
 
-  lookTitle: 'Choose a name and icon', lookBody: 'This is how the app looks on your phone. It always opens as a calculator, whatever you choose. If someone may open it, a calculator name is the safest. You can change this later in Settings.',
+  lookTitle: 'Choose a name and icon', lookAbout: 'This is how the app looks on your phone. While App lock is on in Settings, it opens as a calculator, whatever you choose. If someone may open it, a calculator name is the safest. You can change this later in Settings.',
   lookKind: 'What it looks like', notGiven: 'Not given', lookName: 'Name', lookIcon: 'Icon', lookSetting: 'Name and icon', lookSave: 'Save', lookSaved: 'The name and icon were changed',
   lookClose: 'The app may close when the icon changes. If you do not find it, look for the new name.',
   lookLimited: 'Here the name and icon on the Home screen do not change. They change in the installed Android app.',
@@ -118,6 +118,12 @@ const en = {
   saveChanges: 'Save changes', changesSaved: 'Your changes were saved', saveFailed: 'The changes were not saved. What you wrote is still here. Try again.',
   removeAsk: 'Remove this case from your phone?', removeNote: 'Caseworkers still have your report and keep working on it. To check it later you need the code and your PIN, so write the code down first.', removeHere: 'Remove from this phone',
   heardAs: 'I heard this language. If it is wrong, choose the right one.',
+  callPolice: 'Call police', guidePolice: 'Press here to call the police in Hawassa. The number is already typed. You only press call.',
+  lockTitle: 'App lock', lockSub: 'Calculator and PIN when the app opens', lockOnNote: 'The app opens as a calculator. Type your PIN and press = to come in.',
+  lockOffNote: 'The app opens at once, without a PIN. Exit still shows the calculator. To come back, type your PIN and press =, or close the app fully and open it again.',
+  lockOffAsk: 'Turn off App lock?', lockOffWarning: 'Anyone who opens this phone can open the app and see that it is a help app. They can also read your chat.',
+  lockTurnOff: 'Turn off', lockTurnedOn: 'App lock is on. Next time, type your PIN on the calculator and press =.', lockTurnedOff: 'App lock is off. Next time, the app opens without a PIN.',
+  lockFailed: 'This could not be changed. Try again.',
   status: {
     New: ['Received', 'A caseworker will look at it soon.'], Accepted: ['Accepted', 'A caseworker has taken your case.'],
     'In progress': ['In progress', 'A caseworker is working on your case.'], Referred: ['Referred', 'Your case was passed to a service that can help.'],
@@ -194,7 +200,7 @@ const am: Strings = {
   clearChat: 'ውይይቴን አጥፋ', clearChatAsk: 'ሙሉ ውይይቱ ከዚህ ስልክ ይጥፋ? መመለስ አይቻልም።', clearCodes: 'የተቀመጡ የጉዳይ ቁጥሮችን አጥፋ',
   clearCodesAsk: 'የተቀመጡት የጉዳይ ቁጥሮች ይጥፉ? ራስሽ ማስታወስ ይኖርብሻል።', cleared: 'ጠፍቷል',
 
-  lookTitle: 'ስምና ምልክት ምረጪ', lookBody: 'መተግበሪያው በስልክሽ ላይ የሚታየው እንዲህ ነው። ምንም ብትመርጪ ሁልጊዜ የሚከፈተው የሂሳብ ማስያ ነው። ሌላ ሰው ሊከፍተው የሚችል ከሆነ የሂሳብ ማስያ ስም ይሻላል። በኋላ በቅንብሮች ውስጥ መቀየር ትችያለሽ።',
+  lookTitle: 'ስምና ምልክት ምረጪ', lookAbout: 'መተግበሪያው በስልክሽ ላይ የሚታየው እንዲህ ነው። በቅንብሮች ውስጥ የመተግበሪያ ቁልፍ እስከበራ ድረስ፣ ምንም ብትመርጪ የሚከፈተው የሂሳብ ማስያ ነው። ሌላ ሰው ሊከፍተው የሚችል ከሆነ የሂሳብ ማስያ ስም ይሻላል። በኋላ በቅንብሮች ውስጥ መቀየር ትችያለሽ።',
   lookKind: 'የሚመስለው', notGiven: 'አልተሰጠም', lookName: 'ስም', lookIcon: 'ምልክት', lookSetting: 'ስምና ምልክት', lookSave: 'አስቀምጥ', lookSaved: 'ስሙና ምልክቱ ተቀይሯል',
   lookClose: 'ምልክቱ ሲቀየር መተግበሪያው ሊዘጋ ይችላል። ካላገኘሽው አዲሱን ስም ፈልጊ።',
   lookLimited: 'እዚህ በስልኩ ገጽ ላይ ያለው ስምና ምልክት አይቀየርም። የሚቀየረው በተጫነው የአንድሮይድ መተግበሪያ ላይ ነው።',
@@ -245,6 +251,12 @@ const am: Strings = {
   saveChanges: 'ለውጡን አስቀምጥ', changesSaved: 'ለውጥሽ ተቀምጧል', saveFailed: 'ለውጡ አልተቀመጠም። የጻፍሽው አሁንም እዚህ አለ። እንደገና ሞክሪ።',
   removeAsk: 'ይህ ጉዳይ ከስልክሽ ይጥፋ?', removeNote: 'ሪፖርትሽ በጉዳይ ሠራተኞች ዘንድ ይቆያል፤ ሥራቸውንም ይቀጥላሉ። በኋላ ለማየት የጉዳይ ቁጥሩና ፒንሽ ስለሚያስፈልጉሽ መጀመሪያ ቁጥሩን ጻፊው።', removeHere: 'ከዚህ ስልክ አጥፋ',
   heardAs: 'የሰማሁት በዚህ ቋንቋ ነው። ስህተት ከሆነ ትክክለኛውን ምረጪ።',
+  callPolice: 'ለፖሊስ ደውይ', guidePolice: 'ለሐዋሳ ፖሊስ ለመደወል እዚህ ተጫኚ። ቁጥሩ ተጽፎ ይጠብቅሻል። የመደወያ ቁልፉን ብቻ ተጫኚ።',
+  lockTitle: 'የመተግበሪያ ቁልፍ', lockSub: 'መተግበሪያው ሲከፈት የሂሳብ ማስያና ፒን', lockOnNote: 'መተግበሪያው እንደ ሂሳብ ማስያ ይከፈታል። ለመግባት ፒንሽን ጽፈሽ = ን ተጫኚ።',
+  lockOffNote: 'መተግበሪያው ያለ ፒን ወዲያው ይከፈታል። ውጣ ስትጫኚ አሁንም የሂሳብ ማስያው ይታያል። ለመመለስ ፒንሽን ጽፈሽ = ን ተጫኚ፣ ወይም መተግበሪያውን ሙሉ በሙሉ ዘግተሽ እንደገና ክፈቺ።',
+  lockOffAsk: 'የመተግበሪያ ቁልፍ ይጥፋ?', lockOffWarning: 'ይህን ስልክ የሚከፍት ማንኛውም ሰው መተግበሪያውን ከፍቶ የእርዳታ መተግበሪያ መሆኑን ሊያይ ይችላል። ውይይትሽንም ሊያነብ ይችላል።',
+  lockTurnOff: 'አጥፋ', lockTurnedOn: 'የመተግበሪያ ቁልፍ በርቷል። በሚቀጥለው ጊዜ በሂሳብ ማስያው ላይ ፒንሽን ጽፈሽ = ን ተጫኚ።', lockTurnedOff: 'የመተግበሪያ ቁልፍ ጠፍቷል። በሚቀጥለው ጊዜ መተግበሪያው ያለ ፒን ይከፈታል።',
+  lockFailed: 'ይህን መቀየር አልተቻለም። እንደገና ሞክሪ።',
   status: {
     New: ['ደርሷል', 'የጉዳይ ሠራተኛ በቅርቡ ያየዋል።'], Accepted: ['ተቀባይነት አግኝቷል', 'የጉዳይ ሠራተኛ ጉዳይሽን ተቀብሏል።'],
     'In progress': ['በሂደት ላይ', 'የጉዳይ ሠራተኛ በጉዳይሽ ላይ እየሠራ ነው።'], Referred: ['ተላልፏል', 'ጉዳይሽ ሊረዳሽ ወደሚችል አገልግሎት ተላልፏል።'],
