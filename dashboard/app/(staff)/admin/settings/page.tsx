@@ -109,18 +109,18 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
   }
 
   return (
-    <form onSubmit={save} className="grid gap-4">
+    <form onSubmit={save} className="grid max-w-5xl gap-4 xl:ml-10">
       <Section title="Name" description="Shown on this dashboard and in invitations. The app’s home page shows the logo, and its disguise does not change.">
-        <Field label="Platform name">{(id) => <Input id={id} value={v.platform_name} required maxLength={60} onChange={(e) => set({ platform_name: e.target.value })} />}</Field>
-        <Field label="Tagline">{(id) => <Input id={id} value={v.tagline} required maxLength={160} onChange={(e) => set({ tagline: e.target.value })} />}</Field>
+        <Field label="Platform name">{(id) => <Input id={id} className="max-w-sm" value={v.platform_name} required maxLength={60} onChange={(e) => set({ platform_name: e.target.value })} />}</Field>
+        <Field label="Tagline">{(id) => <Input id={id} className="max-w-sm" value={v.tagline} required maxLength={160} onChange={(e) => set({ tagline: e.target.value })} />}</Field>
       </Section>
       <Section title="The app" description="Phones pick up changes the next time they are online.">
         <div className="grid gap-4">
         <Field label="Tutorial video" hint="A YouTube link that starts with https://. In the app it is under Settings, Support and contact.">
-          {(id) => <Input id={id} type="url" value={v.tutorial_url ?? ""} maxLength={300} placeholder="https://youtu.be/..." onChange={(e) => set({ tutorial_url: e.target.value })} />}
+          {(id) => <Input id={id} className="max-w-sm" type="url" value={v.tutorial_url ?? ""} maxLength={300} placeholder="https://youtu.be/..." onChange={(e) => set({ tutorial_url: e.target.value })} />}
         </Field>
         <Field label="Police number" hint="Leave empty to hide the police button.">
-          {(id) => <Input id={id} value={v.police_phone ?? ""} pattern="\+?[0-9]{3,15}" onChange={(e) => set({ police_phone: e.target.value })} />}
+          {(id) => <Input id={id} className="max-w-48" value={v.police_phone ?? ""} pattern="\+?[0-9]{3,15}" onChange={(e) => set({ police_phone: e.target.value })} />}
         </Field>
         </div>
         <div className="grid gap-4">
