@@ -1,12 +1,13 @@
 import * as Location from 'expo-location';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
 import { Tutorial } from '@/components/tutorial';
 import { Backdrop, Body, Bullets, Button, Card, Choices, Icon, Problem, SafeArea, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { SmsBlocked } from '@/components/sms-blocked';
 import { canAutoSms } from '@/lib/auto-sms';
 import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
@@ -17,12 +18,15 @@ type Step = 'welcome' | 'tour' | 'pin' | 'again' | 'look' | 'location' | 'sms' |
 
 /** Shown once, on first launch. */
 export default function Welcome() {
-  const { t, ready, language, setLanguage, completeSetup, look, setLook, setAutoSms } = useApp();
+  const { t, ready, language, setLanguage, completeSetup, look, setLook, autoSms, smsBlocked, setAutoSms } = useApp();
   const { color } = useTheme();
   const [step, setStep] = useState<Step>('welcome');
   const [first, setFirst] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // She allowed it, here or in the phone's settings.
+  useEffect(() => { if (autoSms) setStep((now) => (now === 'sms' ? 'how' : now)); }, [autoSms]);
 
   if (ready) return <Redirect href="/" />;
 
@@ -48,7 +52,7 @@ export default function Welcome() {
     setBusy(true);
     await setAutoSms(allow);
     setBusy(false);
-    setStep('how');
+    if (!allow) setStep('how');
   }
   async function finish() {
     setBusy(true);
@@ -109,7 +113,8 @@ export default function Welcome() {
             <Title>{t.autoSmsTitle}</Title>
             <Body>{t.autoSmsBody}</Body>
             <Card tone="soft"><Body style={{ color: color.onFoam }}>{t.autoSmsSeen}</Body></Card>
-            <Button label={t.autoSmsAllow} busy={busy} onPress={() => sms(true)} />
+            {smsBlocked && <SmsBlocked />}
+            <Button kind={smsBlocked ? 'soft' : 'main'} label={t.autoSmsAllow} busy={busy} onPress={() => sms(true)} />
             <Button kind="soft" label={t.autoSmsSkip} disabled={busy} onPress={() => sms(false)} />
           </View>
         )}

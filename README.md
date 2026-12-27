@@ -129,8 +129,9 @@ npx expo start
 ```bash
 npm install -g eas-cli
 eas login
-eas env:create --name EXPO_PUBLIC_API_URL --value https://YOUR-API --environment preview --visibility plaintext
-eas build --platform android --profile preview --environment preview   # gives an APK to install
+eas init
+eas env:set --name EXPO_PUBLIC_API_URL --value https://YOUR-API --environment preview --visibility plaintext
+eas build --platform android --profile preview   # gives an APK to install
 ```
 
 Use an **https** address for real use. For a test on your own Wi-Fi, an `http://YOUR-IP:8000` address also works: the build then allows plain http. Change `com.example.calculator` in `mobile/app.json` first.
@@ -139,6 +140,8 @@ Use an **https** address for real use. For a test on your own Wi-Fi, an `http://
 
 In the installed app, set-up asks once whether the emergency SMS may go by itself. If she allows it, then without internet the app sends her location as soon as she confirms the emergency. If she refuses, or the network does not take the message, the messages app opens with the text ready, as before. She can change this in the app's Settings.
 
+- **Android 15 and newer** hide the SMS permission from apps that did not come from Google Play. The app then shows the steps: open the app's page in the phone settings, press the three dots (or scroll down), choose **Allow restricted settings**, then Permissions, SMS, **Allow**. It starts to work as soon as she returns. The menu differs a little between phones.
+- On a phone with two SIM cards it uses the SIM chosen for SMS, or the main SIM.
 - It costs normal SMS airtime and needs phone signal.
 - "Sent" means the network took the message for at least one number, not that someone read it.
 - The permission can be seen in the phone's settings, and the message may stay in the sent messages. The app says so before she chooses.

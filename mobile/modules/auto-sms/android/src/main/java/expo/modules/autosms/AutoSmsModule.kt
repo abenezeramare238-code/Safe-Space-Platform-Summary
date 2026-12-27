@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
@@ -66,12 +67,7 @@ private class Delivery(
 
   private fun send(index: Int, number: String) {
     try {
-      val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        context.getSystemService(SmsManager::class.java)
-      } else {
-        @Suppress("DEPRECATION")
-        SmsManager.getDefault()
-      }
+      val manager = smsManager()
       val parts = manager.divideMessage(text)
       waiting[index] = parts.size
       val reports = ArrayList<PendingIntent>()
@@ -90,6 +86,19 @@ private class Delivery(
       failed.add(index)
       waiting[index] = 0
     }
+  }
+
+  /** A phone with two SIM cards may be set to ask which one to use. Nobody can answer here, so the phone's main SIM is used. */
+  @Suppress("DEPRECATION")
+  private fun smsManager(): SmsManager {
+    val chosen = SmsManager.getDefaultSmsSubscriptionId()
+    val sim = if (chosen != SubscriptionManager.INVALID_SUBSCRIPTION_ID) chosen else SubscriptionManager.getDefaultSubscriptionId()
+    val known = sim != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val manager = context.getSystemService(SmsManager::class.java)
+      return if (known) manager.createForSubscriptionId(sim) else manager
+    }
+    return if (known) SmsManager.getSmsManagerForSubscriptionId(sim) else SmsManager.getDefault()
   }
 
   private fun finish() {

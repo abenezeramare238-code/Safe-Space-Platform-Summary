@@ -1,7 +1,7 @@
 {
   "cli": { "appVersionSource": "local" },
   "build": {
-    "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
+    "preview": { "environment": "preview", "distribution": "internal", "android": { "buildType": "apk" } },
     "production": {}
   }
 }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { api, type AppSettings, type Contact, type Faq, type Language } from './api';
 import { removeLeftovers, stopAll } from './audio';
-import { askForSms } from './auto-sms';
+import { askForSms, smsAllowed } from './auto-sms';
 import { applyLook, DEFAULT_LOOK, type Look } from './looks';
 import * as store from './store';
 import { stringsFor, type Strings } from './strings';
@@ -31,7 +31,10 @@ interface AppValue {
   faqs: Faq[];
   look: Look;
   /** She let the app send the emergency SMS by itself */
+  /** She wants it and the phone allows it */
   autoSms: boolean;
+  /** She wants it, but the phone does not allow it yet */
+  smsBlocked: boolean;
   unlocked: boolean;
   /** The PIN, in memory only while unlocked. New reports are locked with it. */
   pin: string | null;
@@ -64,7 +67,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [cases, setCases] = useState<SavedCase[]>([]);
   const [look, setLookState] = useState<Look>(DEFAULT_LOOK);
-  const [autoSms, setAutoSmsState] = useState(false);
+  const [autoSms, setAutoSmsState] = useState(false); // what she chose
+  const [smsOpen, setSmsOpen] = useState(false); // what the phone allows, which can change in its settings
   const [remote, setRemote] = useState<Remote>(OFFLINE_START);
   const [pin, setPin] = useState<string | null>(null);
   const promptOpen = useRef(false);
@@ -113,6 +117,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  useEffect(() => { void smsAllowed().then(setSmsOpen); }, []);
+
   // Also before set-up, so that the first pages can already be in Sidama. Nothing is saved until then.
   useEffect(() => { if (ready !== null) void sync(); }, [ready, sync]);
 
@@ -125,6 +131,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background' && !promptOpen.current) lock();
       if (state === 'active' && ready) void sync();
+      if (state === 'active') void smsAllowed().then(setSmsOpen);
     });
     return () => subscription.remove();
   }, [lock, ready, sync]);
@@ -165,10 +172,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setAutoSms = useCallback(async (on: boolean) => {
-    const now = on && (await withoutLocking(askForSms));
-    setAutoSmsState(now);
-    if (ready) await store.write('settings', { language, look, autoSms: now });
-    return now;
+    const open = on && (await withoutLocking(askForSms));
+    // Her choice is kept when the phone says no: it starts to work once she allows it in the phone's settings.
+    setAutoSmsState(on);
+    setSmsOpen(open);
+    if (ready) await store.write('settings', { language, look, autoSms: on });
+    return open;
   }, [language, look, ready, withoutLocking]);
 
   const addCase = useCallback((code: string, key?: string) => {
@@ -200,9 +209,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppValue>(() => ({
     ready, language, t: stringsFor(language, remote.sidama), contacts, cases, settings: remote.settings,
     // Never show questions in a language she has just switched away from.
-    faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
+    faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms: autoSms && smsOpen, smsBlocked: autoSms && !smsOpen, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
     completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, keepKey, removeCase, forgetCases, sync,
-  }), [ready, language, contacts, cases, remote, look, autoSms, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
+  }), [ready, language, contacts, cases, remote, look, autoSms, smsOpen, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
     withoutLocking, addCase, keepKey, removeCase, forgetCases, sync]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

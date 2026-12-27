@@ -8,6 +8,7 @@ import { PinPad } from '@/components/pin-pad';
 import { Popup } from '@/components/popup';
 import { Body, Bullets, Button, Card, Choices, Note, Problem, Screen, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
+import { SmsBlocked } from '@/components/sms-blocked';
 import { canAutoSms } from '@/lib/auto-sms';
 import { canChangeIcon } from '@/lib/looks';
 import { isGuessable } from '@/lib/pin-rules';
@@ -21,7 +22,7 @@ type View = 'list' | 'current' | 'new' | 'again' | 'look';
 type Pop = 'contacts' | 'privacy' | 'video' | 'chat' | 'codes';
 
 export default function Settings() {
-  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, setAutoSms, settings } = useApp();
+  const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, smsBlocked, setAutoSms, settings } = useApp();
   const { appearance, setAppearance } = useTheme();
   const [draft, setDraft] = useState(look);
   const { color } = useTheme();
@@ -61,7 +62,7 @@ export default function Settings() {
 
   async function onAutoSms() {
     const on = await setAutoSms(!autoSms);
-    setDone(on ? t.autoSmsTurnedOn : autoSms ? t.autoSmsTurnedOff : t.autoSmsDenied);
+    setDone(on ? t.autoSmsTurnedOn : autoSms ? t.autoSmsTurnedOff : null); // when refused, <SmsBlocked> says what to do
   }
 
   let cover;
@@ -134,6 +135,7 @@ export default function Settings() {
       {canAutoSms && (
         <Group icon="message-alert-outline" title={t.offlineSms} open={open === 'sms'} onPress={() => toggle('sms')}>
           <Button kind="soft" icon={autoSms ? 'message-check-outline' : 'message-off-outline'} label={autoSms ? t.autoSmsOn : t.autoSmsOff} onPress={onAutoSms} />
+          {smsBlocked && <SmsBlocked />}
           <Note>{t.autoSmsSeen}</Note>
         </Group>
       )}
