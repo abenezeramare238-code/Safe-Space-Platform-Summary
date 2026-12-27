@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, ApiError, errorText, refreshSession } from "@/lib/api";
+import { api, ApiError, errorText, loadBytes, refreshSession } from "@/lib/api";
 import { siren } from "@/lib/siren";
-import type { CaseDetail, Emergency, Summary } from "@/lib/types";
+import type { CaseDetail, Emergency, MyAnnouncement, Summary } from "@/lib/types";
 
 interface Alerts {
   emergencies: Emergency[];
+  /** Newest first, read ones included */
+  announcements: MyAnnouncement[];
+  markRead: (id: string) => Promise<void>;
   summary: Summary | null;
   live: boolean;
   reachable: boolean;
@@ -27,6 +30,7 @@ const POLL_DOWN = 4_000;
 export function AlertsProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [emergencies, setEmergencies] = useState<Emergency[]>([]);
+  const [announcements, setAnnouncements] = useState<MyAnnouncement[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [live, setLive] = useState(false);
   const [reachable, setReachable] = useState(true);
@@ -38,11 +42,14 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
   // The database is the truth. A WebSocket message only makes the page look sooner.
   const load = useCallback(async () => {
     try {
-      const [open, counts] = await Promise.all([
+      const [open, counts, messages] = await Promise.all([
         api<Emergency[]>("/partner/emergencies"), api<Summary>("/partner/summary"),
+        api<MyAnnouncement[]>("/partner/announcements"),
       ]);
       setEmergencies(open);
       setSummary(counts);
+      siren.choose(counts.alarm_sound, counts.alarm_version, () => loadBytes("/partner/alarm-audio"));
+      setAnnouncements(messages);
       setReachable(true);
       const before = newCount.current;
       newCount.current = counts.my_new;
@@ -86,6 +93,11 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
           setEmergencies((list) => list.some((e) => e.id === message.alert.id) ? list : [...list, message.alert]);
         } else if (message.type === "emergency_acknowledged") {
           setEmergencies((list) => list.filter((e) => e.id !== message.id));
+        } else if (message.type === "case_edited") {
+          toast.info(`She changed her report: ${message.case_code}`, {
+            duration: 15_000,
+            action: { label: "Open", onClick: () => router.push(`/cases/${message.case_id}`) },
+          });
         } else if (message.type === "case_assigned") {
           announced.current = Date.now();
           toast.info(`New case for you: ${message.case_code}`, {
@@ -108,6 +120,12 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
     connect();
     return () => { stopped = true; clearTimeout(retry); clearInterval(ping); socket?.close(); };
   }, [changed, router]);
+
+  const markRead = useCallback(async (id: string) => {
+    setAnnouncements((list) => list.map((a) => (a.id === id ? { ...a, read_at: a.read_at ?? new Date().toISOString() } : a)));
+    // If this fails, the next look at the server shows it as unread again.
+    await api(`/partner/announcements/${id}/read`, "POST").catch(() => undefined);
+  }, []);
 
   const enableSound = useCallback(() => { void siren.unlock().then(setSoundReady); }, []);
 
@@ -147,8 +165,8 @@ export function AlertsProvider({ children }: { children: React.ReactNode }) {
   }, [changed, router]);
 
   const value = useMemo(
-    () => ({ emergencies, summary, live, reachable, soundReady, version, enableSound, respond, changed }),
-    [emergencies, summary, live, reachable, soundReady, version, enableSound, respond, changed],
+    () => ({ emergencies, announcements, markRead, summary, live, reachable, soundReady, version, enableSound, respond, changed }),
+    [emergencies, announcements, markRead, summary, live, reachable, soundReady, version, enableSound, respond, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

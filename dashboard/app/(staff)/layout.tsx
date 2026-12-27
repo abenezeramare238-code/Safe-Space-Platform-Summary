@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { PartnerBell } from "@/components/announcements";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { Loading } from "@/components/loading";
 import { AdminLinks, PartnerLinks, PartnerStatus, Shell } from "@/components/shell";
@@ -13,7 +14,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const { me, unreachable } = useSession();
   const router = useRouter();
   const path = usePathname();
-  const allowed = !!me && !me.must_change_password && (me.role === "admin" || me.profile_completed) && path.startsWith("/admin") === (me.role === "admin");
+  // Both roles have a password page. Only caseworkers have a profile.
+  const mine = me?.role === "admin" ? path.startsWith("/admin") || path === "/account/password" : !path.startsWith("/admin");
+  const allowed = !!me && !me.must_change_password && (me.role === "admin" || me.profile_completed) && mine;
 
   useEffect(() => {
     if (me !== undefined && !allowed) router.replace(me ? homeFor(me) : "/login");
@@ -24,7 +27,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   return (
     <AlertsProvider>
       <EmergencyBanner />
-      <Shell me={me} links={<PartnerLinks />} status={<PartnerStatus />}>{children}</Shell>
+      <Shell me={me} bell={<PartnerBell />} links={<PartnerLinks />} status={<PartnerStatus />}>{children}</Shell>
     </AlertsProvider>
   );
 }

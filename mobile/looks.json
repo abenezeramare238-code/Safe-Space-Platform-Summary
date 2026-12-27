@@ -1,18 +1,111 @@
 {
-  "names": [
-    { "id": "calculator", "label": "Calculator" },
-    { "id": "calc", "label": "Calc" },
-    { "id": "plus", "label": "Calculator Plus" },
-    { "id": "converter", "label": "Unit Converter" },
-    { "id": "tip", "label": "Tip Calculator" },
-    { "id": "amharic", "label": "የሂሳብ ማስያ" }
-  ],
-  "icons": [
-    { "id": "gray", "background": "#4A4D52" },
-    { "id": "blue", "background": "#1F5FA8" },
-    { "id": "green", "background": "#2B7A4B" },
-    { "id": "orange", "background": "#C45A11" },
-    { "id": "percent", "background": "#22303C" },
-    { "id": "signs", "background": "#F1F1F1" }
+  "kinds": [
+    {
+      "id": "calculator",
+      "names": [
+        {"id": "calculator", "label": "Calculator"},
+        {"id": "calc", "label": "Calc"},
+        {"id": "plus", "label": "Calculator Plus"},
+        {"id": "converter", "label": "Unit Converter"},
+        {"id": "tip", "label": "Tip Calculator"},
+        {"id": "amharic", "label": "የሂሳብ ማስያ"}
+      ],
+      "icons": [
+        {"id": "gray", "background": "#4A4D52"},
+        {"id": "blue", "background": "#1F5FA8"},
+        {"id": "green", "background": "#2B7A4B"},
+        {"id": "orange", "background": "#C45A11"},
+        {"id": "percent", "background": "#22303C"},
+        {"id": "signs", "background": "#F1F1F1"}
+      ]
+    },
+    {
+      "id": "camera",
+      "names": [
+        {"id": "camera", "label": "Camera"},
+        {"id": "camera_am", "label": "ካሜራ"}
+      ],
+      "icons": [
+        {"id": "camera1", "background": "#3D4654"},
+        {"id": "camera2", "background": "#EFF1F4"}
+      ]
+    },
+    {
+      "id": "scanner",
+      "names": [
+        {"id": "scanner", "label": "Scanner"},
+        {"id": "scanner_am", "label": "ስካነር"}
+      ],
+      "icons": [
+        {"id": "scanner1", "background": "#1E6E8C"},
+        {"id": "scanner2", "background": "#F2F4F6"}
+      ]
+    },
+    {
+      "id": "game",
+      "names": [
+        {"id": "game", "label": "Game"},
+        {"id": "game_am", "label": "ጨዋታ"}
+      ],
+      "icons": [
+        {"id": "game1", "background": "#5A3FA0"},
+        {"id": "game2", "background": "#1F8A70"}
+      ]
+    },
+    {
+      "id": "music",
+      "names": [
+        {"id": "music", "label": "Music"},
+        {"id": "music_am", "label": "ሙዚቃ"}
+      ],
+      "icons": [
+        {"id": "music1", "background": "#B23A6B"},
+        {"id": "music2", "background": "#22252E"}
+      ]
+    },
+    {
+      "id": "weather",
+      "names": [
+        {"id": "weather", "label": "Weather"},
+        {"id": "weather_am", "label": "የአየር ሁኔታ"}
+      ],
+      "icons": [
+        {"id": "weather1", "background": "#3B8AD9"},
+        {"id": "weather2", "background": "#E8F2FB"}
+      ]
+    },
+    {
+      "id": "notes",
+      "names": [
+        {"id": "notes", "label": "Notes"},
+        {"id": "notes_am", "label": "ማስታወሻ"}
+      ],
+      "icons": [
+        {"id": "notes1", "background": "#F2C230"},
+        {"id": "notes2", "background": "#4C5B70"}
+      ]
+    },
+    {
+      "id": "light",
+      "names": [
+        {"id": "light", "label": "Flashlight"},
+        {"id": "light_am", "label": "ባትሪ"}
+      ],
+      "icons": [
+        {"id": "light1", "background": "#26282D"},
+        {"id": "light2", "background": "#E8A200"}
+      ]
+    },
+    {
+      "id": "clock",
+      "names": [
+        {"id": "clock", "label": "Clock"},
+        {"id": "clock_am", "label": "ሰዓት"}
+      ],
+      "icons": [
+        {"id": "clock1", "background": "#20303F"},
+        {"id": "clock2", "background": "#F3F4F6"}
+      ]
+    }
   ]
 }

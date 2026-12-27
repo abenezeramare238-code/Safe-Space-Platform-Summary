@@ -25,11 +25,27 @@ export function Group({ icon, title, sub, open, onPress, children }: {
   );
 }
 
+/** One line in an open group. It leads somewhere, so it ends with an arrow. */
+export function Row({ icon, label, onPress, disabled = false }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
+  const { color } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={(touch: Touch) => [styles.row, ease, { opacity: disabled ? 0.45 : 1, backgroundColor: touch.hovered || touch.pressed ? color.foam : color.raised, borderColor: touch.focused ? color.brand : color.line }]}>
+      <Icon name={icon} size={23} color={color.brand} />
+      <Text style={styles.rowText}>{label}</Text>
+      <Icon name="chevron-right" size={24} color={color.soft} />
+    </Pressable>
+  );
+}
+
 const useStyles = themed((color) => ({
   box: { borderRadius: radius, borderWidth: 2, borderColor: color.line, backgroundColor: color.card, overflow: 'hidden' },
   head: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderWidth: 2, borderRadius: radius - 2 },
   icon: { width: 46, height: 46, borderRadius: 23, backgroundColor: color.foam, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 19, lineHeight: 27, fontWeight: '700', color: color.text },
   sub: { fontSize: 15, lineHeight: 22, color: color.soft },
-  inside: { gap: 14, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 18 },
+  row: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  rowText: { flex: 1, fontSize: 17, lineHeight: 25, fontWeight: '600', color: color.text },
+  inside: { gap: 10, paddingHorizontal: 14, paddingTop: 4, paddingBottom: 16 },
 }));

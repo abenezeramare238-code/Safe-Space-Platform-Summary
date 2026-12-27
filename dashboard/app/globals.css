@@ -7,54 +7,72 @@
 :root {
   color-scheme: light;
   --radius: 0.85rem;
-  --sky-1: #eaf5f2;
-  --sky-2: #cfe3e4;
+  --sky-1: #f1f9f7;
+  --sky-2: #e2f3ef;
   --background: #ffffff;
-  --foreground: #12323a;
+  --foreground: #12303b;
   --card: #ffffff;
-  --card-foreground: #12323a;
+  --card-foreground: #12303b;
   --popover: #ffffff;
-  --popover-foreground: #12323a;
-  --primary: #1f5f66;
+  --popover-foreground: #12303b;
+  --primary: #0f7a68;
   --primary-foreground: #ffffff;
-  --secondary: #e3f2ee;
-  --secondary-foreground: #12454a;
-  --muted: #edf5f3;
-  --muted-foreground: #45636a;
-  --accent: #cdebe2;
-  --accent-foreground: #12454a;
+  --secondary: #def5ed;
+  --secondary-foreground: #0a5a4b;
+  --muted: #f1f7f6;
+  --muted-foreground: #4a646e;
+  --accent: #d9f3ea;
+  --accent-foreground: #0a5a4b;
   --destructive: #b8112f;
   --destructive-deep: #7e0a1f;
-  --border: #b9d0d1;
-  --input: #6b898d;
-  --ring: #1f5f66;
-  --glow: rgb(31 95 102 / 0.22);
+  --border: #dfeae9;
+  --input: #7f9b9e;
+  --ring: #0f7a68;
+  --glow: rgb(15 122 104 / 0.2);
+  --shade: rgb(18 60 66 / 0.07);
+  --wave-1: rgb(150 226 208 / 0.28);
+  --wave-2: rgb(150 226 208 / 0.36);
+  --panel: #e3f8f1;
+  --line-soft: #bfe6da;
+  --series-1: #12907b;
+  --series-2: #b3122d;
+  --rest: #c3d0d2;
+  --track: #e8eef0;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --sky-1: #0d2228;
-  --sky-2: #17424a;
+  --sky-1: #0c2126;
+  --sky-2: #11333a;
   --background: #17363d;
   --foreground: #e8f4f1;
   --card: #17363d;
   --card-foreground: #e8f4f1;
   --popover: #1e434b;
   --popover-foreground: #e8f4f1;
-  --primary: #93d7c7;
-  --primary-foreground: #0c2a2e;
-  --secondary: #24565c;
+  --primary: #7fdcc4;
+  --primary-foreground: #08302a;
+  --secondary: #1f5650;
   --secondary-foreground: #ddf4ec;
   --muted: #1e434b;
   --muted-foreground: #afc9ca;
-  --accent: #24565c;
+  --accent: #1f5650;
   --accent-foreground: #ddf4ec;
   --destructive: #c9183a;
   --destructive-deep: #850c24;
-  --border: #33606a;
+  --border: #28535c;
   --input: #7fa5a9;
-  --ring: #93d7c7;
-  --glow: rgb(147 215 199 / 0.28);
+  --ring: #7fdcc4;
+  --glow: rgb(127 220 196 / 0.26);
+  --shade: rgb(0 0 0 / 0.25);
+  --wave-1: rgb(64 150 140 / 0.16);
+  --wave-2: rgb(64 150 140 / 0.2);
+  --panel: #174640;
+  --line-soft: #2f6b61;
+  --series-1: #3fb39b;
+  --series-2: #d8435c;
+  --rest: #5b7c84;
+  --track: #24474f;
 }
 
 @theme inline {
@@ -98,16 +116,39 @@
   body {
     @apply text-foreground antialiased;
     min-height: 100svh;
+    isolation: isolate;
     background: linear-gradient(160deg, var(--sky-1), var(--sky-2)) fixed;
   }
   html {
     background: var(--sky-2);
   }
+  /* Soft shapes in two corners. They stay still while the page moves. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(circle at 88% -13rem, var(--wave-2) 0 19rem, transparent 19.1rem),
+      radial-gradient(circle at 76% -26rem, var(--wave-1) 0 34rem, transparent 34.1rem),
+      radial-gradient(circle at 104% calc(100% + 12rem), var(--wave-2) 0 21rem, transparent 21.1rem),
+      radial-gradient(circle at 86% calc(100% + 24rem), var(--wave-1) 0 32rem, transparent 32.1rem);
+  }
+}
+
+/* The side menu has its own shape in the lower corner. */
+.side {
+  background: radial-gradient(circle at -6rem 112%, var(--wave-1) 0 21rem, transparent 21.1rem) var(--card);
+}
+@media (max-width: 1023.98px) {
+  .side {
+    background: none;
+  }
 }
 
 /* The menu: a pill slides to the current page. On phones it is a bar at the bottom. */
 .menu {
-  --row: 3rem;
+  --row: 3.1rem;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -177,6 +218,10 @@
   /* Each table row becomes a small card. The column name comes from data-label. */
   [data-slot="table"] thead {
     position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);

@@ -60,13 +60,48 @@ async def test_edit_reaches_the_caseworker_and_keeps_the_old_words(world, anon, 
     assert len(after["history"]) == len(detail["history"]), "saving the same words is not a change"
 
 
-async def test_no_edit_after_it_is_accepted_or_with_a_wrong_key(world, anon, login, report_body):
+async def test_edit_is_open_until_the_case_is_referred_or_closed(world, anon, login, report_body):
     code = await _send(anon, report_body)
-    body = {"case_code": code, **_text(report_body), "details": "Too late"}
+    body = {"case_code": code, **_text(report_body)}
     assert (await anon.post("/reports/mine/edit", json={**body, "owner_key": "cd" * 32})).status_code == 404
     async with SessionLocal() as db:
         case = await db.scalar(select(Report).where(Report.case_code == code))
-    await (await login(world.a1)).post(f"/partner/cases/{case.id}/status", json={"status": "Accepted"})
-    assert (await anon.post("/reports/mine/edit", json={**body, "owner_key": KEY})).status_code == 409
+    worker = await login(world.a1)
+    for status, open_ in (("Accepted", True), ("In progress", True), ("Referred", False), ("Closed", False)):
+        await worker.post(f"/partner/cases/{case.id}/status", json={"status": status})
+        mine = (await anon.post("/reports/mine", json={"case_code": code, "owner_key": KEY})).json()
+        assert (mine["status"], mine["can_edit"]) == (status, open_)
+        edit = await anon.post("/reports/mine/edit", json={**body, "owner_key": KEY, "details": f"While {status}"})
+        assert edit.status_code == (200 if open_ else 409)
     mine = (await anon.post("/reports/mine", json={"case_code": code, "owner_key": KEY})).json()
-    assert mine["can_edit"] is False and mine["details"] == report_body["details"]
+    assert mine["details"] == "While In progress", "a finished report can still be read"
+
+
+async def test_an_older_report_gets_a_key_once_with_its_pin(world, anon, report_body):
+    code = (await anon.post("/reports", json=report_body)).json()["case_code"]
+    link = {"case_code": code, "owner_key": KEY, "pin": report_body["pin"]}
+    before = (await anon.post("/reports/lookup", json={"case_code": code, "pin": report_body["pin"]})).json()
+    assert (await anon.post("/reports/mine/link", json={**link, "pin": "000001"})).status_code == 404
+    opened = await anon.post("/reports/mine/link", json=link)
+    assert opened.status_code == 200 and _text(opened.json()) == _text(report_body)
+    assert opened.json()["updated_at"] == before["updated_at"], "opening it is not case activity"
+    assert (await anon.post("/reports/mine", json={"case_code": code, "owner_key": KEY})).status_code == 200
+    other = await anon.post("/reports/mine/link", json={**link, "owner_key": "cd" * 32})
+    assert other.status_code == 409 and report_body["details"] not in other.text
+
+
+async def test_linking_locks_after_wrong_pins_like_the_lookup(world, anon, report_body):
+    code = (await anon.post("/reports", json=report_body)).json()["case_code"]
+    for _ in range(5):
+        assert (await anon.post("/reports/mine/link", json={
+            "case_code": code, "owner_key": KEY, "pin": "000001"})).status_code == 404
+    assert (await anon.post("/reports/mine/link", json={
+        "case_code": code, "owner_key": KEY, "pin": report_body["pin"]})).status_code == 404
+
+
+async def test_an_emergency_alert_has_no_text_to_change(world, anon):
+    code = (await anon.post("/reports/emergency", json={"pin": "482915"})).json()["case_code"]
+    mine = (await anon.post("/reports/mine/link", json={"case_code": code, "owner_key": KEY, "pin": "482915"})).json()
+    assert mine["details"] is None and mine["can_edit"] is False
+    edit = {"case_code": code, "owner_key": KEY, "details": "x", "address": "x", "phone": "+251900000011"}
+    assert (await anon.post("/reports/mine/edit", json=edit)).status_code == 409

@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    LargeBinary,
     Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -57,6 +58,8 @@ class StaffUser(IdMixin, Base):
     profile_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     # Raised on logout, password change and deactivation; older tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # A deleted account keeps only the name, because the case history says who did what.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Invitation(IdMixin, Base):
@@ -70,6 +73,27 @@ class Invitation(IdMixin, Base):
     # Empty means no time limit.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Announcement(IdMixin, Base):
+    """A message from the administrator to caseworkers. It must never hold case details."""
+
+    __tablename__ = "announcements"
+
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(Text)
+    to_all: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class AnnouncementRecipient(Base):
+    __tablename__ = "announcement_recipients"
+
+    announcement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("staff_users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UiText(IdMixin, Base):
@@ -102,6 +126,21 @@ class SystemSettings(Base):
     # A case still "New" after this many hours is marked as waiting too long.
     waiting_hours: Mapped[int] = mapped_column(Integer, default=24)
     invite_days: Mapped[int | None] = mapped_column(Integer, default=7)
+    # What a caseworker's dashboard plays for an emergency alert. The sounds are in dashboard/lib/siren.ts.
+    alarm_sound: Mapped[str] = mapped_column(String(20), default="siren")
+
+
+class AlarmAudio(Base):
+    """The admin's own alarm sound. One row; a new upload replaces it."""
+
+    __tablename__ = "alarm_audio"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_alarm_one_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1, autoincrement=False)
+    name: Mapped[str] = mapped_column(String(120))
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    # Changes with every upload, so that dashboards know to fetch the new one.
+    version: Mapped[uuid.UUID] = mapped_column()
 
 
 class Report(IdMixin, Base):

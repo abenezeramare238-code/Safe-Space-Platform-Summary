@@ -3,7 +3,7 @@ import { CallButtons } from '@/components/help';
 import { Body, Button, Note } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 
-/** Every way to reach a person. Shown on the Report page and in Settings. */
+/** Every way to reach a person. Shown in Settings and on the Help page. */
 export function ContactList() {
   const { t, contacts } = useApp();
   return (

@@ -1,14 +1,22 @@
 "use client";
 
-import { ArrowLeftIcon, HandWavingIcon, MapPinIcon, ShareFatIcon, ShieldWarningIcon } from "@phosphor-icons/react";
+import {
+  ArrowCircleRightIcon, ArrowLeftIcon, CalendarDotsIcon, ClockCounterClockwiseIcon, FileTextIcon, FloppyDiskIcon,
+  HandWavingIcon, MapPinIcon, ShareFatIcon, ShieldWarningIcon, UserIcon,
+} from "@phosphor-icons/react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmergencyBadge, StatusBadge, WaitingBadge } from "@/components/case-bits";
+import { EmergencyBadge, IconTitle, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { Field, FormError } from "@/components/field";
+import { LocationMap } from "@/components/location-map";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -39,13 +47,20 @@ function StatusForm({ item, onDone }: { item: CaseDetail; onDone: () => void }) 
   const [status, setStatus] = useState<Status>(item.status);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const router = useRouter();
   async function save() {
     setBusy(true);
     try {
       await api(`/partner/cases/${item.id}/status`, "POST", { status, note: note.trim() || null });
       setNote("");
-      toast.success(`Status is now ${status}`);
       onDone();
+      if (status === "Closed") {
+        toast.success(`${item.case_code} is closed and is now in History`, { action: { label: "Open History", onClick: () => router.push("/history") } });
+        router.push("/cases");
+        return;
+      }
+      toast.success(`Status is now ${status}`);
     } catch (e) { toast.error(errorText(e)); }
     setBusy(false);
   }
@@ -59,9 +74,23 @@ function StatusForm({ item, onDone }: { item: CaseDetail; onDone: () => void }) 
         )}
       </Field>
       <Field label="Note (optional)" hint="Only your organization sees it.">
-        {(id) => <Textarea id={id} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />}
+        {(id) => <Textarea id={id} value={note} placeholder="Add a note..." maxLength={1000} onChange={(e) => setNote(e.target.value)} />}
       </Field>
-      <Button onClick={save} disabled={busy || status === item.status}>Save status</Button>
+      <Button size="lg" className="rounded-full" onClick={() => (status === "Closed" ? setAsking(true) : void save())} disabled={busy || status === item.status}><FloppyDiskIcon /> Save status</Button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close case {item.case_code}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It leaves the Cases page and moves to History. She sees that her case is closed, and she can no longer change her report. You can reopen it from History.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void save()}>Yes, close it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -87,7 +116,7 @@ function Escalate({ item, onDone }: { item: CaseDetail; onDone: () => void }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="outline"><ShareFatIcon /> Escalate to a coworker</Button></DialogTrigger>
+      <DialogTrigger asChild><Button size="lg" variant="outline" className="rounded-full"><ShareFatIcon /> Escalate to a coworker</Button></DialogTrigger>
       <DialogContent>
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
@@ -126,7 +155,7 @@ export default function CasePage() {
   const { data: item, error } = useData<CaseDetail>(`/partner/cases/${id}`, version);
 
   const back = (
-    <Button asChild variant="ghost" size="sm" className="mb-3 -ml-3"><Link href="/cases"><ArrowLeftIcon /> Cases</Link></Button>
+    <Button asChild variant="ghost" size="sm" className="mb-1 -ml-3"><Link href={item?.status === "Closed" ? "/history" : "/cases"}><ArrowLeftIcon /> {item?.status === "Closed" ? "History" : "Cases"}</Link></Button>
   );
   if (!item) return <>{back}{error ? <FormError text={error} /> : <Skeleton className="h-64" />}</>;
 
@@ -144,20 +173,21 @@ export default function CasePage() {
   return (
     <>
       {back}
-      <header className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="font-mono text-2xl font-semibold">{item.case_code}</h1>
+      <header className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">{item.case_code}</h1>
         <StatusBadge status={item.status} />
         {item.is_emergency && <EmergencyBadge />}
         {item.waiting_too_long && <WaitingBadge />}
-        <p className="basis-full text-sm text-muted-foreground">
-          Received {formatTime(item.created_at)}. {item.assigned_name
-            ? `Assigned to ${item.assigned_to === me?.id ? "you" : item.assigned_name}.` : "Nobody has this case yet."}
+        <p className="flex basis-full items-center gap-2 text-sm text-muted-foreground">
+          <CalendarDotsIcon className="size-5 shrink-0" />
+          Received {formatTime(item.created_at)} · {item.assigned_name
+            ? `Assigned to ${item.assigned_to === me?.id ? "you" : item.assigned_name}` : "Nobody has this case yet"}
         </p>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="grid content-start gap-6">
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem]">
+        <div className="grid content-start gap-4">
           {!item.is_emergency && (
-            <div className="flex gap-3 rounded-2xl border border-primary bg-accent p-4 text-sm text-accent-foreground">
+            <div className="flex gap-3 rounded-2xl bg-accent p-4 text-sm text-accent-foreground">
               <ShieldWarningIcon weight="fill" className="size-5 shrink-0" />
               <div>
                 <p className="font-semibold">Contact her safely</p>
@@ -169,7 +199,7 @@ export default function CasePage() {
           )}
           {item.is_emergency && (
             <Card>
-              <CardHeader><CardTitle>Location</CardTitle></CardHeader>
+              <CardHeader><IconTitle icon={MapPinIcon}>Location</IconTitle></CardHeader>
               <CardContent className="grid gap-4 text-sm">
                 {item.latitude !== null && item.longitude !== null ? (
                   <>
@@ -178,6 +208,7 @@ export default function CasePage() {
                       <Info label="Accuracy">{item.location_accuracy_m === null ? "Unknown" : `About ${Math.round(item.location_accuracy_m)} m`}</Info>
                       <Info label="How recent">{item.location_is_last_known ? "Last known place, may be old" : "Taken when she sent the alert"}</Info>
                     </dl>
+                    <LocationMap latitude={item.latitude} longitude={item.longitude} />
                     <Button asChild variant="outline" className="w-fit">
                       <a href={`https://www.google.com/maps?q=${item.latitude},${item.longitude}`} target="_blank" rel="noreferrer">
                         <MapPinIcon weight="fill" /> Open in Google Maps
@@ -191,7 +222,7 @@ export default function CasePage() {
           )}
           {item.details && (
             <Card>
-              <CardHeader><CardTitle>What she reported</CardTitle></CardHeader>
+              <CardHeader><IconTitle icon={FileTextIcon}>What she reported</IconTitle></CardHeader>
               <CardContent>
                 <p className="max-w-prose whitespace-pre-wrap">{item.details}</p>
                 <p className="mt-4 text-xs text-muted-foreground">Written in the app in {LANGUAGE_NAMES[item.language]}.</p>
@@ -200,7 +231,7 @@ export default function CasePage() {
           )}
           {item.phone && (
             <Card>
-              <CardHeader><CardTitle>Person</CardTitle></CardHeader>
+              <CardHeader><IconTitle icon={UserIcon}>Person</IconTitle></CardHeader>
               <CardContent>
                 <dl className="grid gap-4 text-sm sm:grid-cols-3">
                   <Info label="Name">{item.name ?? "Not given"}</Info>
@@ -211,10 +242,10 @@ export default function CasePage() {
             </Card>
           )}
         </div>
-        <div className="grid content-start gap-6">
+        <div className="grid content-start gap-4">
           <Card>
-            <CardHeader><CardTitle>Your next step</CardTitle></CardHeader>
-            <CardContent className="grid gap-5">
+            <CardHeader><IconTitle icon={ArrowCircleRightIcon}>Your next step</IconTitle></CardHeader>
+            <CardContent className="grid gap-4">
               {waiting ? (
                 <Button variant="destructive" onClick={() => alert && respond(alert)} disabled={!alert}>I am responding</Button>
               ) : (
@@ -227,11 +258,12 @@ export default function CasePage() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader><CardTitle>History</CardTitle></CardHeader>
+            <CardHeader><IconTitle icon={ClockCounterClockwiseIcon}>History</IconTitle></CardHeader>
             <CardContent>
-              <ol className="grid gap-4 text-sm">
+              <ol className="text-sm">
                 {[...item.history].reverse().map((h) => (
-                  <li key={h.id} className="border-l-[3px] border-border pl-3">
+                  <li key={h.id} className="relative pb-5 pl-7 before:absolute before:top-3 before:bottom-0 before:left-[5px] before:w-0.5 before:bg-[var(--line-soft)] last:pb-0 last:before:hidden">
+                    <span aria-hidden className="absolute top-1 left-0 size-3 rounded-full bg-primary" />
                     <p className="font-medium">{describe(h)}</p>
                     {h.reason && <p className="mt-0.5 break-words whitespace-pre-wrap">{h.reason}</p>}
                     <p className="mt-0.5 text-xs text-muted-foreground">{formatTime(h.created_at)}{h.actor_name && `, ${h.actor_name}`}</p>

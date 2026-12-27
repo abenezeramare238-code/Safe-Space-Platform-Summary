@@ -13,6 +13,10 @@ const MESSAGES: Record<string, string> = {
   already_acknowledged: "A coworker has already responded.",
   acknowledge_the_alert_first: "Respond to the emergency alert first.",
   not_a_coworker: "That person is no longer available. Choose someone else.",
+  audio_too_large: "The file is too large. The limit is 3 MB.",
+  not_an_audio_file: "This is not an audio file that can be used. Try an MP3 or WAV file.",
+  upload_an_alarm_first: "Upload an audio file first.",
+  nobody_to_reach: "There is no active caseworker to send this to.",
   status_unchanged: "The case already has this status.",
   advisor_not_set_up: "Add ADDIS_API_KEY to the server’s .env file first.",
   case_not_found: "This case does not exist or belongs to another organization.",
@@ -39,9 +43,9 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
       cache: "no-store",
       headers: {
         "X-Requested-With": "dashboard",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || body instanceof Blob ? {} : { "Content-Type": "application/json" }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(503, "offline");
@@ -63,7 +67,7 @@ export function refreshSession(): Promise<boolean> {
 
 export const SIGNED_OUT = "signed-out";
 
-export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function request(path: string, method: string, body?: unknown): Promise<Response> {
   let response = await send(path, method, body);
   if (response.status === 401 && !OPEN.includes(path) && (await refreshSession())) {
     response = await send(path, method, body);
@@ -73,7 +77,24 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
     if (response.status === 401 && !OPEN.includes(path)) window.dispatchEvent(new Event(SIGNED_OUT));
     throw new ApiError(response.status, typeof data.detail === "string" ? data.detail : "unknown", data.fields);
   }
+  return response;
+}
+
+export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const response = await request(path, method, body);
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const loadBytes = async (path: string): Promise<ArrayBuffer> => (await request(path, "GET")).arrayBuffer();
+
+/** Saves a file from the server on this computer. */
+export async function download(path: string, name: string): Promise<void> {
+  const address = URL.createObjectURL(await (await request(path, "GET")).blob());
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(address), 10_000);
 }
 
 export const errorText = (error: unknown) =>

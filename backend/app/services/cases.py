@@ -96,6 +96,8 @@ async def create_emergency(db: AsyncSession, report: Report) -> tuple[Report, bo
     return report, True
 
 
+# From here on another service or nobody works on the case, so she can no longer change the report.
+FINISHED = ("Referred", "Closed")
 EDITABLE = {"details": "What happened", "name": "Name", "address": "Address", "phone": "Phone",
             "contact_note": "Safe contact"}
 
@@ -133,6 +135,8 @@ async def acknowledge(db: AsyncSession, report_id: uuid.UUID, actor: StaffUser) 
 
 async def release_cases(db: AsyncSession, user: StaffUser) -> int:
     """A deactivated caseworker's open cases go back to the queue, so none is forgotten."""
+    # Wait for a report that is being assigned right now, or it could stay with someone who left.
+    await _default_organization(db, lock=True)
     reports = (await db.scalars(
         select(Report).where(Report.assigned_to == user.id, Report.status != "Closed")
     )).all()
@@ -140,3 +144,15 @@ async def release_cases(db: AsyncSession, user: StaffUser) -> int:
         report.assigned_to = None
         log_event(db, report, "unassigned", reason=f"{user.name} is no longer active")
     return len(reports)
+
+
+async def delete_worker(db: AsyncSession, user: StaffUser) -> None:
+    """Ends the account for good and removes everything about the person except the name."""
+    user.is_active = False
+    user.deleted_at = utcnow()
+    user.token_version += 1
+    await release_cases(db, user)
+    # The address is free again, so the same person can be invited later.
+    user.email = f"{user.id}@deleted.invalid"
+    user.password_hash = "deleted"
+    user.phone = user.job_title = user.languages = None

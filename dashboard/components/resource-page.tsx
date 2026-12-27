@@ -1,9 +1,10 @@
 "use client";
 
-import { PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, PlusIcon, TrashIcon, type Icon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field, FormError } from "@/components/field";
+import { Pager, usePages } from "@/components/pager";
 import { PageTitle } from "@/components/shell";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -100,13 +101,16 @@ function EditDialog<T extends { id: string }>({ path, noun, fields, blank, row, 
 
 /** A list with add, edit and delete, used by every admin content page. */
 export function ResourcePage<T extends { id: string }>(props: {
-  path: string; title: string; description: string; noun: string; empty: string;
+  icon?: Icon; path: string; title: string; description: string; noun: string; empty: string;
   fields: FieldSpec[]; blank: Values; columns: Column<T>[]; nameOf: (row: T) => string;
   /** Shown inside another page, so it gets a smaller heading. */
   embedded?: boolean;
+  /** Rows on one page. Without it, everything is shown. */
+  pageSize?: number;
   actions?: (rows: T[], reload: () => void) => React.ReactNode;
 }) {
   const { data, error, reload } = useData<T[]>(props.path);
+  const list = usePages(data, props.pageSize ?? 1000);
   const [editing, setEditing] = useState<T | "new" | null>(null);
 
   async function remove(row: T) {
@@ -119,14 +123,14 @@ export function ResourcePage<T extends { id: string }>(props: {
 
   return (
     <>
-      <PageTitle title={props.title} description={props.description} small={props.embedded}>
+      <PageTitle icon={props.icon} title={props.title} description={props.description} small={props.embedded}>
         {data && props.actions?.(data, reload)}
         <Button onClick={() => setEditing("new")}><PlusIcon /> Add {props.noun.toLowerCase()}</Button>
       </PageTitle>
       <FormError text={error} />
       {!data && !error && <Skeleton className="h-48" />}
       {data && (
-        <Card className="overflow-hidden py-0">
+        <Card className="gap-0 overflow-hidden py-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -138,7 +142,7 @@ export function ResourcePage<T extends { id: string }>(props: {
               {data.length === 0 && (
                 <TableRow><TableCell colSpan={props.columns.length + 1} className="py-10 text-center text-muted-foreground">{props.empty}</TableCell></TableRow>
               )}
-              {data.map((row) => (
+              {list.shown?.map((row) => (
                 <TableRow key={row.id}>
                   {props.columns.map((c, i) => <TableCell key={c.label} data-label={i ? c.label : undefined} className={`py-3 align-top lg:first:pl-5 ${c.className ?? ""}`}>{c.cell(row)}</TableCell>)}
                   <TableCell className="align-top whitespace-nowrap lg:w-0">
@@ -163,6 +167,7 @@ export function ResourcePage<T extends { id: string }>(props: {
               ))}
             </TableBody>
           </Table>
+          <Pager {...list} />
         </Card>
       )}
       {editing && (

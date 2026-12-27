@@ -1,12 +1,13 @@
 "use client";
 
+import { QuestionIcon } from "@phosphor-icons/react";
 import { LANGUAGE_FIELD, ResourcePage } from "@/components/resource-page";
 import { Badge } from "@/components/ui/badge";
 import { LANGUAGE_NAMES, type Faq } from "@/lib/types";
 
 export default function Faqs() {
   return (
-    <ResourcePage<Faq>
+    <ResourcePage<Faq> pageSize={10} icon={QuestionIcon}
       path="/admin/faqs" title="Questions" noun="Question" empty="No questions yet."
       description="Shown on the app’s Help page and in the advisor, with your exact answer."
       fields={[

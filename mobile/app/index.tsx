@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorFace, useTone } from '@/components/calculator-face';
 import { SafeArea } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
-import { labelOf } from '@/lib/looks';
+import { calculatorName } from '@/lib/looks';
 import { EMPTY, possiblePin, press, type Key } from '@/lib/calculator';
 
 export default function Calculator() {
@@ -40,7 +40,7 @@ export default function Calculator() {
     <SafeArea style={{ alignItems: 'center', backgroundColor: tone.page }}>
       <StatusBar style={system === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, width: '100%', maxWidth: width > height ? 720 : 520 }}>
-        <CalculatorFace name={labelOf(look)} state={state} onKey={onKey} height={height - inset.top - inset.bottom} />
+        <CalculatorFace name={calculatorName(look)} state={state} onKey={onKey} height={height - inset.top - inset.bottom} />
       </View>
     </SafeArea>
   );

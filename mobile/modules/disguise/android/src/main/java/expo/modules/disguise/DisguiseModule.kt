@@ -36,7 +36,10 @@ class DisguiseModule : Module() {
       )
       // The new entry comes first, so the app is never missing from the Home screen.
       set(chosen, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-      looks.filter { it != chosen }.forEach { set(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+      looks.filter {
+        it != chosen && packages.getComponentEnabledSetting(ComponentName(context.packageName, it)) !=
+          PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+      }.forEach { set(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
     }
   }
 }

@@ -35,7 +35,7 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
   const [opened, setOpened] = useState(false);
   const [net, setNet] = useState<'on' | 'off'>('on');
   const [alarm, setAlarm] = useState<'idle' | 'asked' | 'sent'>('idle');
-  const [answer, setAnswer] = useState<'yes' | 'no' | null>(null);
+  const [answer, setAnswer] = useState(false);
   const [checked, setChecked] = useState(false);
   useTop(step);
 
@@ -59,9 +59,7 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
     [t.tour4, t.tour4Body, (
       <Card>
         <Bullets items={t.before} icon="shield-account" />
-        {answer ? <Body style={{ fontWeight: '700' }}>{answer === 'yes' ? t.tourAgreed : t.tourCancelled}</Body> : (
-          <><Button label={t.next} onPress={() => setAnswer('yes')} /><Button kind="soft" label={t.cancel} onPress={() => setAnswer('no')} /></>
-        )}
+        {answer ? <Body style={{ fontWeight: '700' }}>{t.tourAgreed}</Body> : <Button label={t.next} onPress={() => setAnswer(true)} />}
       </Card>
     )],
     [t.tour5, t.tour5Body, (

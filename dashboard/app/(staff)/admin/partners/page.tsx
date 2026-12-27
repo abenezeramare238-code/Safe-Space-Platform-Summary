@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowsClockwiseIcon, CopyIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ClockIcon, CopyIcon, EnvelopeSimpleIcon, TrashIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { IconTitle } from "@/components/case-bits";
 import { Field, FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
 import {
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -144,24 +145,22 @@ function OpenInvitations({ rows, reload }: { rows: Invitation[]; reload: () => v
     reload();
   }
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold tracking-tight">Waiting for an answer</h2>
-      <Card className="overflow-hidden py-0">
+      <Card className="mb-6 gap-4 pb-2">
+        <CardHeader><IconTitle icon={ClockIcon}>Waiting for an answer</IconTitle></CardHeader>
         <Table>
-          <TableHeader><TableRow><TableHead className="pl-5">Email</TableHead><TableHead>Invited</TableHead><TableHead>Expires</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+          <TableHeader className="bg-muted"><TableRow><TableHead className="pl-5">Email</TableHead><TableHead>Invited</TableHead><TableHead>Expires</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="py-3 font-medium lg:pl-5">{row.email}</TableCell>
                 <TableCell data-label="Invited">{ago(row.created_at)}</TableCell>
                 <TableCell data-label="Expires">{!row.expires_at ? "No time limit" : isPast(row.expires_at) ? <Badge variant="outline">Expired</Badge> : formatTime(row.expires_at)}</TableCell>
-                <TableCell className="text-right lg:pr-5"><Button variant="ghost" size="sm" onClick={() => cancel(row)}>Cancel invitation</Button></TableCell>
+                <TableCell className="text-right lg:pr-5"><Button variant="secondary" size="sm" className="rounded-full" onClick={() => cancel(row)}>Cancel invitation</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </Card>
-    </section>
   );
 }
 
@@ -180,16 +179,24 @@ export default function Partners() {
     } catch (e) { toast.error(errorText(e)); }
   }
 
+  async function remove(account: PartnerAccount) {
+    try {
+      await api(`/admin/partners/${account.id}`, "DELETE");
+      toast.success("Account deleted");
+    } catch (e) { toast.error(errorText(e)); }
+    reload();
+  }
+
   return (
     <>
-      <PageTitle title="Caseworkers" description="New reports go to active caseworkers in turn.">
-        <Button onClick={() => setInviting(true)} disabled={!settings}><EnvelopeSimpleIcon /> Invite</Button>
+      <PageTitle icon={UsersThreeIcon} title="Caseworkers" description="New reports go to active caseworkers in turn.">
+        <Button size="lg" className="rounded-full" onClick={() => setInviting(true)} disabled={!settings}><EnvelopeSimpleIcon /> Invite</Button>
       </PageTitle>
       <FormError text={error} />
       {!!open?.length && <OpenInvitations rows={open} reload={reloadOpen} />}
       {!data && !error && <Skeleton className="h-48" />}
       {data && (
-        <Card className="overflow-hidden py-0">
+        <Card className="overflow-hidden py-1">
           <Table>
             <TableHeader>
               <TableRow><TableHead className="pl-5">Name</TableHead><TableHead>Role and languages</TableHead><TableHead>Phone</TableHead><TableHead>Account</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow>
@@ -198,21 +205,22 @@ export default function Partners() {
               {data.length === 0 && <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No caseworkers yet. Reports will wait in the unassigned queue.</TableCell></TableRow>}
               {data.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="py-3 lg:pl-5"><p className="font-medium">{p.name}</p><p className="text-muted-foreground">{p.email}</p></TableCell>
+                  <TableCell className="py-3.5 lg:pl-5"><p className="font-semibold">{p.name}</p><p className="text-muted-foreground">{p.email}</p></TableCell>
                   <TableCell data-label="Role"><div><p>{p.job_title ?? "Not filled in"}</p><p className="text-muted-foreground">{p.languages}</p></div></TableCell>
                   <TableCell data-label="Phone">{p.phone ?? "Not filled in"}</TableCell>
                   <TableCell data-label="Account">
                     <span className="flex flex-wrap gap-1.5">
-                      <Badge variant={p.is_active ? "secondary" : "outline"}>{p.is_active ? "Active" : "Off"}</Badge>
+                      <Badge className="px-3 py-1" variant={p.is_active ? "secondary" : "outline"}>{p.is_active ? "Active" : "Off"}</Badge>
                       {!p.profile_completed && <Badge variant="outline">Profile not finished</Badge>}
                       {p.must_change_password && <Badge variant="outline">Temporary password</Badge>}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right whitespace-nowrap lg:pr-5">
-                    <Button variant="ghost" size="sm" onClick={() => setResetting(p)}>New password</Button>
+                  <TableCell className="lg:pr-5">
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end xl:flex-nowrap">
+                    <Button variant="ghost" size="sm" className="text-primary" onClick={() => setResetting(p)}>New password</Button>
                     {p.is_active ? (
                       <AlertDialog>
-                        <AlertDialogTrigger asChild><Button variant="ghost" size="sm">Turn off</Button></AlertDialogTrigger>
+                        <AlertDialogTrigger asChild><Button variant="secondary" size="sm" className="rounded-full bg-muted px-4 text-foreground">Turn off</Button></AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Turn off {p.name}’s account?</AlertDialogTitle>
@@ -224,7 +232,23 @@ export default function Partners() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
-                    ) : <Button variant="ghost" size="sm" onClick={() => setActive(p, true)}>Turn on</Button>}
+                    ) : <Button variant="secondary" size="sm" className="rounded-full px-4" onClick={() => setActive(p, true)}>Turn on</Button>}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild><Button variant="outline" size="sm" className="rounded-full px-4" aria-label={`Delete ${p.name}`}><TrashIcon /> Delete</Button></AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {p.name}’s account?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This cannot be undone. They are signed out now and cannot sign in again. Their email, phone and password are erased, and their open cases go to the unassigned queue. Only their name stays, in the history of cases they worked on.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Keep the account</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => remove(p)}>Delete account</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

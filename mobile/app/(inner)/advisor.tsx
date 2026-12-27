@@ -1,4 +1,3 @@
-import { Audio } from 'expo-av';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,17 +7,16 @@ import { Recorder } from '@/components/recorder';
 import { Body, Button, Card, Choices, Icon, Note, Screen, Title, Working } from '@/components/ui';
 import { api, ApiError, type Faq, type Language } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
-import { discard, finishRecording, MAX_RECORDING_SECONDS, pauseRecording, play, resumeRecording, startRecording, stopAll } from '@/lib/audio';
+import { play, stopAll } from '@/lib/audio';
 import { MAX_SAVED, toHistory, type Message } from '@/lib/chat';
 import { detectText } from '@/lib/language';
 import * as store from '@/lib/store';
 import { LANGUAGES } from '@/lib/strings';
 import { ease, lift, radius, themed, useTheme, type Touch } from '@/lib/theme';
-
-type Voice = 'idle' | 'recording' | 'paused' | 'transcribing';
+import { useVoice } from '@/lib/use-voice';
 
 export default function Advisor() {
-  const { t, language, contacts, faqs, settings, withoutLocking } = useApp();
+  const { t, language, contacts, faqs, settings } = useApp();
   const styles = useStyles();
   const { color } = useTheme();
   const emergency = useEmergency();
@@ -29,9 +27,11 @@ export default function Advisor() {
   const [spoken, setSpoken] = useState<Language | null>(null);
   const [thinking, setThinking] = useState(false);
   const [failure, setFailure] = useState<{ offline: boolean; danger: boolean } | null>(null);
-  const [voice, setVoice] = useState<Voice>('idle');
-  const [seconds, setSeconds] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
+  const { voice, seconds, note, setNote, start, pause, finish } = useVoice((result) => {
+    setText(result.text);
+    setSpoken(result.language);
+    setHeard({ ...result.others, [result.language]: result.text });
+  });
   const [speaking, setSpeaking] = useState<{ id: string; loading: boolean } | null>(null);
   const [declined, setDeclined] = useState<string | null>(null);
   const list = useRef<ScrollView>(null);
@@ -40,7 +40,7 @@ export default function Advisor() {
   useEffect(() => {
     here.current = true;
     void store.read<Message[]>('chat', []).then((saved) => here.current && setMessages(saved));
-    return () => { here.current = false; void stopAll(); };
+    return () => { here.current = false; };
   }, []);
 
   const save = useCallback((next: Message[]) => {
@@ -78,52 +78,6 @@ export default function Advisor() {
     { id: Crypto.randomUUID(), role: 'user', text: faq.question, language: faq.language },
     { id: Crypto.randomUUID(), role: 'assistant', text: faq.answer, language: faq.language }]);
 
-  const stopRecording = useCallback(async () => {
-    setVoice('transcribing');
-    const file = await finishRecording();
-    try {
-      if (!file) throw new ApiError(0);
-      const result = await api.transcribe(file, language);
-      if (!here.current) return;
-      setText(result.text);
-      setSpoken(result.language);
-      setHeard({ ...result.others, [result.language]: result.text });
-      setNote(t.checkText);
-    } catch (e) {
-      if (here.current) setNote(e instanceof ApiError && e.status === 422 ? t.nothingHeard : t.voiceFailed);
-    } finally {
-      // Whatever happened, the recording does not stay on the phone.
-      await discard(file);
-      if (here.current) setVoice('idle');
-    }
-  }, [language, t]);
-
-  // Counts only the time the microphone is on. A pause does not use it up.
-  useEffect(() => {
-    if (voice !== 'recording') return;
-    if (seconds >= MAX_RECORDING_SECONDS) { void stopRecording(); return; }
-    const timer = setTimeout(() => setSeconds(seconds + 1), 1000);
-    return () => clearTimeout(timer);
-  }, [voice, seconds, stopRecording]);
-
-  async function onPause() {
-    try {
-      if (voice === 'paused') { await resumeRecording(); setVoice('recording'); }
-      else { await pauseRecording(); setVoice('paused'); }
-    } catch { void stopRecording(); } // some old phones cannot pause: keep what she has said
-  }
-
-  async function onMic() {
-    if (voice !== 'idle') return;
-    setNote(null); setSpeaking(null);
-    try {
-      const { granted } = await withoutLocking(() => Audio.requestPermissionsAsync());
-      if (!granted) return setNote(t.micDenied);
-      await startRecording();
-      if (here.current) { setSeconds(0); setVoice('recording'); }
-    } catch { setNote(t.voiceFailed); }
-  }
-
   async function onPlay(m: Message) {
     if (speaking?.id === m.id) { setSpeaking(null); return stopAll(); }
     const ended = () => here.current && setSpeaking((s) => (s?.id === m.id ? null : s));
@@ -149,11 +103,11 @@ export default function Advisor() {
         </>
       )}
       {voice === 'recording' || voice === 'paused' ? (
-        <Recorder paused={voice === 'paused'} seconds={seconds} onPause={onPause} onSend={stopRecording} />
+        <Recorder paused={voice === 'paused'} seconds={seconds} onPause={pause} onSend={finish} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           {settings.voice_enabled && (
-            <Pressable accessibilityRole="button" accessibilityLabel={t.record} disabled={voice !== 'idle' || thinking} onPress={onMic} style={(touch: Touch) => [styles.round, ease, lift(color, touch)]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.record} disabled={voice !== 'idle' || thinking} onPress={() => { setSpeaking(null); void start(); }} style={(touch: Touch) => [styles.round, ease, lift(color, touch)]}>
               <Icon name="microphone" size={28} color={color.onFoam} />
             </Pressable>
           )}

@@ -1,7 +1,13 @@
-import { HourglassHighIcon, SirenIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@phosphor-icons/react";
+import { CheckCircleIcon, HourglassHighIcon, WarningIcon } from "@phosphor-icons/react/ssr";
 import { Badge } from "@/components/ui/badge";
 import type { Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/** The heading of a card, with a small green icon before it. */
+export const IconTitle = ({ icon: Icon, children }: { icon: Icon; children: React.ReactNode }) => (
+  <h2 className="flex items-center gap-3 text-lg leading-tight font-semibold tracking-tight"><Icon weight="fill" className="size-6 shrink-0 text-primary" />{children}</h2>
+);
 
 const STYLES: Record<Status, string> = {
   New: "bg-primary text-primary-foreground",
@@ -12,7 +18,7 @@ const STYLES: Record<Status, string> = {
 };
 
 export const StatusBadge = ({ status }: { status: Status }) => (
-  <Badge className={cn("px-2.5 py-1", STYLES[status])}>{status}</Badge>
+  <Badge className={cn("px-3 py-1", STYLES[status])}>{status === "Accepted" && <CheckCircleIcon weight="fill" />}{status}</Badge>
 );
 
 export const WaitingBadge = () => (
@@ -20,7 +26,7 @@ export const WaitingBadge = () => (
 );
 
 export const EmergencyBadge = () => (
-  <Badge className="bg-destructive px-2.5 py-1 text-white">
-    <SirenIcon weight="fill" /> Emergency
+  <Badge className="bg-destructive px-3 py-1 font-semibold text-white">
+    <WarningIcon weight="fill" /> Emergency
   </Badge>
 );
