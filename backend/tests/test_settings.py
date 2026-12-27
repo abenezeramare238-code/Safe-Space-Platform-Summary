@@ -71,3 +71,16 @@ async def test_success_metrics(world, anon, login, report_body):
     assert 29.9 <= data["median_first_action_hours"] <= 30.1
     assert data["closed_or_referred_percent"] == 25.0
     assert data["waiting_too_long"] == 0
+
+
+async def test_success_metrics_follow_the_chosen_period(world, anon, login, report_body):
+    code = (await anon.post("/reports", json=report_body)).json()["case_code"]
+    async with SessionLocal() as db:
+        await db.execute(update(Report).where(Report.case_code == code)
+                         .values(created_at=utcnow() - timedelta(days=20), status="Closed"))
+        await db.commit()
+    admin = await login(world.admin)
+    found = {d: (await admin.get("/admin/analytics", params={"days": d})).json() for d in (7, 30, 90)}
+    assert [found[d]["closed_or_referred_percent"] for d in (7, 30, 90)] == [None, 100, 100]
+    assert {found[d]["created_last_30_days"] for d in found} == {1}
+    assert (await admin.get("/admin/analytics", params={"days": 5})).status_code == 422

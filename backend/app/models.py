@@ -57,6 +57,8 @@ class StaffUser(IdMixin, Base):
     profile_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     # Raised on logout, password change and deactivation; older tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # A deleted account keeps only the name, because the case history says who did what.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Invitation(IdMixin, Base):
@@ -134,6 +136,8 @@ class Report(IdMixin, Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Random id from the phone, so a retry after a dropped reply is not a second case.
     client_ref: Mapped[uuid.UUID | None] = mapped_column(unique=True)
+    # SHA-256 of a random key that only her phone holds. It opens her own report for reading and editing.
+    owner_key_hash: Mapped[str | None] = mapped_column(String(64))
     failed_lookups: Mapped[int] = mapped_column(Integer, default=0)
     lookup_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

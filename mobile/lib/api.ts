@@ -22,9 +22,13 @@ export interface AppSettings {
 export interface Heard { text: string; language: Language; others: Partial<Record<Language, string>> }
 export interface Draft { explanation: string; summary: string; reply_language: Language }
 export interface CaseStatus { case_code: string; status: Status; created_at: string; updated_at: string }
-export interface ReportBody {
+export interface ReportText {
   details: string; name: string | null; address: string; phone: string; contact_note: string | null;
-  pin: string; language: Language; client_ref: string;
+}
+export interface ReportBody extends ReportText { pin: string; language: Language; client_ref: string; owner_key: string }
+/** Her own report, opened with the key that only this phone has. */
+export interface OwnReport extends CaseStatus, Omit<ReportText, 'details' | 'address' | 'phone'> {
+  details: string | null; address: string | null; phone: string | null; can_edit: boolean;
 }
 
 /** During development the backend runs on the same computer as Expo. */
@@ -87,6 +91,9 @@ export const api = {
   report: (body: ReportBody) => json<{ case_code: string }>('/reports', body, 30_000),
   emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
   lookup: (case_code: string, pin: string) => json<CaseStatus>('/reports/lookup', { case_code, pin }),
+  openMine: (case_code: string, owner_key: string) => json<OwnReport>('/reports/mine', { case_code, owner_key }),
+  editMine: (case_code: string, owner_key: string, text: ReportText) =>
+    json<OwnReport>('/reports/mine/edit', { case_code, owner_key, ...text }, 30_000),
   chat: (message: string, language: Language, history: Turn[]) =>
     json<ChatReply>('/ai/chat', { message, language, history }, 90_000),
   draft: (language: Language, history: Turn[]) => json<Draft>('/ai/report-draft', { language, history }, 120_000),

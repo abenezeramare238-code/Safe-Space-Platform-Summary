@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FormError } from "@/components/field";
+import { Pager, usePages } from "@/components/pager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,21 +28,19 @@ function Row({ row, onSaved }: { row: AppText; onSaved: () => void }) {
     setBusy(false);
   }
   return (
-    <li className="grid gap-3 border-b border-border py-5 last:border-0 md:grid-cols-2">
-      <div className="grid content-start gap-1 text-sm">
+    <li className="grid items-center gap-x-5 gap-y-2 border-t border-border px-5 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_18.5rem]">
+      <div className="grid gap-0.5 text-sm">
         <p lang="am">{row.amharic}</p>
         <p className="text-muted-foreground">{row.english}</p>
       </div>
-      <div className="grid gap-2">
-        <Textarea lang="sid" aria-label={`Sidama for: ${row.english}`} value={text} maxLength={2000} rows={2} onChange={(e) => setText(e.target.value)} />
-        <div className="flex flex-wrap items-center gap-3">
+      <Textarea lang="sid" className="min-h-11 py-2.5" aria-label={`Sidama for: ${row.english}`} value={text} maxLength={2000} rows={1} onChange={(e) => setText(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-3 md:col-start-2 xl:col-start-3 xl:justify-between">
           <Badge variant={row.checked ? "secondary" : "outline"}>{row.checked ? "Checked" : row.text ? "Machine translation" : "Missing, shown in Amharic"}</Badge>
           {(!row.checked || text !== row.text) && (
             <Button type="button" size="sm" variant="outline" disabled={busy || !text.trim()} onClick={save}>
               {text === row.text ? "This is correct" : "Save"}
             </Button>
           )}
-        </div>
       </div>
     </li>
   );
@@ -66,36 +65,42 @@ export function SidamaTexts() {
     try { await api("/admin/texts/translate", "POST"); setAsked(true); reload(); } catch (e) { setProblem(errorText(e)); }
   }
 
+  const wanted = find.trim().toLowerCase();
+  const list = usePages(data?.rows.filter((r) => (!unchecked || !r.checked)
+    && [r.amharic, r.english, r.text ?? ""].some((v) => v.toLowerCase().includes(wanted))), 5);
+
   if (!data) return error ? <FormError text={error} /> : <Skeleton className="h-64" />;
   const missing = data.rows.filter((r) => !r.text).length;
   const checked = data.rows.filter((r) => r.checked).length;
-  const wanted = find.trim().toLowerCase();
-  const shown = data.rows.filter((r) => (!unchecked || !r.checked)
-    && [r.amharic, r.english, r.text ?? ""].some((v) => v.toLowerCase().includes(wanted)));
 
   return (
-    <Card>
+    <Card className="gap-3 pb-0">
       <CardHeader>
         <CardTitle>The app in Sidaamu Afoo</CardTitle>
         <CardDescription>
           Addis AI translates these from Amharic. A machine makes mistakes, so ask a Sidama speaker to read them, starting with the emergency texts.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-5">
-        <p className="text-sm" aria-live="polite">
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <p className="mr-auto text-sm" aria-live="polite">
           {data.rows.length - missing} of {data.rows.length} translated, {checked} checked by a person.
           {working && " Translating now."}
           {asked && !working && missing > 0 && " Some are still missing. Use Test Addis AI on the System tab to see why."}
         </p>
-        {missing > 0 && <Button type="button" className="w-fit" disabled={working} onClick={translate}>{working ? "Translating" : "Translate the missing texts"}</Button>}
-        <FormError text={problem} />
         <div className="flex flex-wrap items-center gap-4">
-          <Input className="max-w-xs" type="search" aria-label="Find a text" placeholder="Find a text" value={find} onChange={(e) => setFind(e.target.value)} />
+          <Input className="w-64" type="search" aria-label="Find a text" placeholder="Find a text" value={find} onChange={(e) => { setFind(e.target.value); list.setPage(0); }} />
           <label className="flex items-center gap-2 text-sm"><Switch checked={unchecked} onCheckedChange={setUnchecked} />Only unchecked</label>
         </div>
-        <ul>{shown.map((r) => <Row key={`${r.key} ${r.text}`} row={r} onSaved={reload} />)}</ul>
-        {!shown.length && <p className="text-sm text-muted-foreground">No text matches.</p>}
+        </div>
+        {missing > 0 && <Button type="button" className="w-fit" disabled={working} onClick={translate}>{working ? "Translating" : "Translate the missing texts"}</Button>}
+        <FormError text={problem} />
+        {!list.total && <p className="pb-4 text-sm text-muted-foreground">No text matches.</p>}
       </CardContent>
+      <div>
+        <ul>{list.shown?.map((r) => <Row key={`${r.key} ${r.text}`} row={r} onSaved={reload} />)}</ul>
+        {list.pages > 1 && <div className="border-t border-border"><Pager {...list} /></div>}
+      </div>
     </Card>
   );
 }

@@ -7,6 +7,7 @@ import { isGuessable } from '../lib/pin-rules.ts';
 import { emergencySms } from '../lib/sms.ts';
 import { readFileSync } from 'node:fs';
 import { detectText } from '../lib/language.ts';
+import { forget, previous, visit } from '../lib/trail.ts';
 import { flatten, SOURCES, stringsFor } from '../lib/strings.ts';
 
 const run = (keys: string) => keys.split(' ').flatMap((k) => (/^\d+$/.test(k) ? [...k] : [k])).reduce((s, k) => press(s, k as Key), EMPTY);
@@ -79,4 +80,16 @@ test('Sidama texts replace Amharic, and a missing one stays Amharic', () => {
   assert.deepEqual([t.privacy[0], t.privacy[1]], [SOURCES.am.privacy[0], 'S2']);
   assert.deepEqual(t.status.New, ['S3', SOURCES.am.status.New[1]]);
   assert.equal(t.back, SOURCES.am.back);
+});
+
+test('Back returns to the previous page, then further back, and ends at home', () => {
+  forget();
+  for (const page of ['/home', '/advisor', '/contact', '/contact', '/my-case']) visit(page);
+  assert.equal(previous(), '/contact');
+  visit('/contact'); // the page she came back to is opened again
+  assert.equal(previous(), '/advisor');
+  assert.equal(previous(), '/home');
+  assert.equal(previous(), '/home');
+  visit('/settings'); visit('/home');
+  assert.equal(previous(), '/home', 'home starts afresh');
 });

@@ -11,14 +11,27 @@ for port in 8000 3000 8081; do
   fi
 done
 
+# After a git pull the database may need new columns. This does nothing when it is up to date.
+(cd backend && .venv/bin/python -m alembic upgrade head >/dev/null) || stop "The database could not be updated. Run: bash scripts/setup.sh"
+
 mkdir -p .logs
 set -m   # each program gets its own group, so that Ctrl+C can stop all of its parts
 pids=()
-finish() { trap - EXIT; for pid in "${pids[@]}"; do kill -- "-$pid" 2>/dev/null || true; done; echo; echo "Stopped."; }
+finish() {
+  trap - EXIT
+  for pid in "${pids[@]}"; do kill -- "-$pid" 2>/dev/null || true; done
+  # Give them a moment to finish, then make sure nothing keeps a port.
+  for _ in 1 2 3 4 5 6; do
+    alive=0; for pid in "${pids[@]}"; do kill -0 -- "-$pid" 2>/dev/null && alive=1; done
+    [ "$alive" = 0 ] && break; sleep 0.5
+  done
+  for pid in "${pids[@]}"; do kill -9 -- "-$pid" 2>/dev/null || true; done
+  echo; echo "Stopped."
+}
 trap finish EXIT
 trap 'exit 0' INT TERM
 
-(cd backend && exec .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log) >.logs/backend.log 2>&1 &
+(cd backend && exec .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --timeout-graceful-shutdown 2) >.logs/backend.log 2>&1 &
 pids+=($!)
 (cd dashboard && NEXT_TELEMETRY_DISABLED=1 exec npm run dev) >.logs/dashboard.log 2>&1 &
 pids+=($!)

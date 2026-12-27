@@ -1,8 +1,7 @@
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useEmergency } from '@/components/help';
-import { Body, Button, Icon, Note, Screen, Title, type IconName } from '@/components/ui';
+import { Button, Icon, Note, Screen, Title, type IconName } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { ease, radius, themed, useLayout, useTheme, type Touch } from '@/lib/theme';
 
@@ -32,25 +31,9 @@ export default function Home() {
   const { wide, rail } = useLayout();
   const emergency = useEmergency();
   const row = wide || rail;
-  const [video, setVideo] = useState(false);
-  const videoCover = video && (settings.tutorial_url ? (
-    <>
-      <Title>{t.tutorialAsk}</Title>
-      <Body>{t.tutorialBody}</Body>
-      <Button icon="play-circle-outline" label={t.tutorialOpen} onPress={() => { setVideo(false); void Linking.openURL(settings.tutorial_url!); }} />
-      <Button kind="soft" label={t.cancel} onPress={() => setVideo(false)} />
-    </>
-  ) : (
-    <>
-      <Title>{t.tutorial}</Title>
-      <Body>{t.tutorialNone}</Body>
-      <Button label={t.help} onPress={() => { setVideo(false); router.push('/help'); }} />
-      <Button kind="soft" label={t.close} onPress={() => setVideo(false)} />
-    </>
-  ));
   return (
-    <Screen back={false} cover={emergency.cover ?? (videoCover || undefined)}>
-      <View><Note>{settings.platform_name}</Note><Title>{t.homeTitle}</Title><Note>{t.homeBody}</Note></View>
+    <Screen back={false} cover={emergency.cover}>
+      <View><Title>{t.homeTitle}</Title><Note>{t.homeBody}</Note></View>
       <Pressable accessibilityRole="button" accessibilityLabel={`${t.emergency}. ${t.emergencySub}`} onPress={emergency.ask}
         style={({ pressed, hovered, focused }: Touch) => [styles.emergency, ease, {
           backgroundColor: pressed ? color.sosDeep : color.sos, borderColor: focused ? color.text : pressed ? color.sosDeep : color.sos,
@@ -66,7 +49,7 @@ export default function Home() {
         <Tile row={row} icon="folder-heart-outline" title={t.myCase} sub={t.myCaseSub} href="/my-case" />
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Button style={{ flex: 1 }} kind="soft" icon="play-circle-outline" label={t.tutorial} onPress={() => setVideo(true)} />
+        <Button style={{ flex: 1 }} kind="soft" icon="play-circle-outline" label={t.tutorial} onPress={() => router.push('/tutorial')} />
         <Button style={{ flex: 1 }} kind="soft" icon="help-circle-outline" label={t.help} onPress={() => router.push('/help')} />
       </View>
     </Screen>

@@ -21,14 +21,22 @@ class Out(BaseModel):
 
 
 # ---- survivor -----------------------------------------------------------
-class ReportIn(BaseModel):
+OwnerKey = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
+class ReportText(BaseModel):
     details: Text_(8000)
     # She may stay unnamed. The caseworker still needs a way to reach her.
     name: Text_(160, 0) | None = None
     address: Text_(400)
     phone: Phone
     contact_note: Text_(500, 0) | None = None
+
+
+class ReportIn(ReportText):
     pin: Pin
+    # Made by her phone and kept there. Without it a report can be sent but not opened again.
+    owner_key: OwnerKey | None = None
     language: Language = "am"
     client_ref: uuid.UUID | None = None
 
@@ -56,6 +64,25 @@ class LookupOut(BaseModel):
     status: Status
     created_at: datetime
     updated_at: datetime
+
+
+class OwnReportIn(BaseModel):
+    case_code: Text_(16)
+    owner_key: OwnerKey
+
+
+class OwnReportEdit(OwnReportIn, ReportText):
+    pass
+
+
+class OwnReport(LookupOut):
+    details: str | None
+    name: str | None
+    address: str | None
+    phone: str | None
+    contact_note: str | None
+    # Only until a caseworker accepts it.
+    can_edit: bool
 
 
 class PublicContact(Out):
@@ -379,7 +406,7 @@ class AnalyticsOut(BaseModel):
     active_caseworkers: int
     emergencies_total: int
     emergencies_unacknowledged: int
-    # Success metrics, over the last 30 days. None until there is something to measure.
+    # Success metrics, over the chosen period. None until there is something to measure.
     median_emergency_response_minutes: float | None
     emergencies_answered_in_5_minutes_percent: float | None
     median_first_action_hours: float | None

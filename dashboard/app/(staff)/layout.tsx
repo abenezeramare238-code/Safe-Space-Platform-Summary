@@ -13,7 +13,9 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const { me, unreachable } = useSession();
   const router = useRouter();
   const path = usePathname();
-  const allowed = !!me && !me.must_change_password && (me.role === "admin" || me.profile_completed) && path.startsWith("/admin") === (me.role === "admin");
+  // Both roles have a password page. Only caseworkers have a profile.
+  const mine = me?.role === "admin" ? path.startsWith("/admin") || path === "/account/password" : !path.startsWith("/admin");
+  const allowed = !!me && !me.must_change_password && (me.role === "admin" || me.profile_completed) && mine;
 
   useEffect(() => {
     if (me !== undefined && !allowed) router.replace(me ? homeFor(me) : "/login");

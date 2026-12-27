@@ -76,6 +76,12 @@ To send real email, fill in the `SMTP_` values in `.env` and run `docker compose
 
 A link points to the first address in `DASHBOARD_ORIGINS`. While that is `http://localhost:3000` it opens **only on the computer running Docker**. To invite someone on the same Wi-Fi, set it to `http://YOUR-IP:3000,http://localhost:3000` and restart.
 
+### Turn off or delete a caseworker
+
+Under **Caseworkers**, both end the person's sign-in at once and send their open cases to the unassigned queue.
+- **Turn off** can be undone with Turn on.
+- **Delete** cannot be undone. The email, phone, role, languages and password are erased, and the same address can be invited again. Only the name stays, in the history of cases they worked on, so it is always clear who handled a case.
+
 ### Settings (admin)
 
 - **System:** platform name and tagline, YouTube tutorial link, police number, AI advisor on or off, voice on or off, when a new case counts as waiting too long, the usual invitation expiry, and whether email and the AI key are set up.
@@ -141,7 +147,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 ## 3. Tests
 
 ```bash
-docker compose exec backend python -m pytest -p no:cacheprovider   # 88 tests, uses its own temporary database
+docker compose exec backend python -m pytest -p no:cacheprovider   # 94 tests, uses its own temporary database
 cd mobile && npm test                                              # calculator, PIN, SMS, language and chat logic (Node 22.18+)
 cd mobile && npm run typecheck
 cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
@@ -152,6 +158,9 @@ cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 - Calm slate-teal and seafoam, light and dark. **Crimson is only for emergencies**, so errors and delete buttons use other colours.
 - The calculator is plain grey and follows the phone's own light or dark setting, so it gives no hint of the app behind it.
 - Mobile: colours in `lib/theme.tsx`, shared parts in `components/ui.tsx`, menu in `components/nav-bar.tsx`, practice tour in `components/tutorial.tsx`.
+- Dashboard lists are cut into pages: 12 cases, 8 questions, 8 knowledge base entries and 5 Sidama texts. Coming back from a case returns to the same page of the list. The case list holds the newest 500 cases, open ones first.
+- Dashboard: Profile and Password open inside the dashboard, so emergency alerts keep arriving there. Only a new caseworker sees them as separate pages, before the first case opens.
+- Dashboard: white cards on pale mint, with green as the main colour. The number icons use blue, purple and orange too, and red still means an emergency only.
 - Dashboard: colours, menu and phone layout in `app/globals.css`, page frame in `components/shell.tsx`.
 
 ## How it works
@@ -165,6 +174,8 @@ cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 **Assignment.** A report goes to the active caseworker who was assigned longest ago. A database lock keeps this fair when reports arrive together. With no active caseworker it waits in the Unassigned queue. Turning an account off sends its open cases back there.
 
 **Emergency.** All active caseworkers get the place, time and code, nothing else. The first to press "I am responding" takes the case, and the alarm stops for everyone. Coworkers can still open it. Open alarms live in the database. The dashboard uses a WebSocket and also polls, so an alarm still arrives if the live connection drops.
+
+**Map.** A case with a location shows Google's own map page in a frame, so no key is needed. Opening such a case sends the coordinates to Google, without the case code or who asks. Google does not document this kind of link and could stop it; the coordinates and the "Open in Google Maps" button stay either way. To send nothing to Google, remove `<LocationMap>` in `dashboard/app/(staff)/cases/[id]/page.tsx`.
 
 **Encryption.** Report text, name, address, phone, contact note and caseworker notes are Fernet ciphertext in PostgreSQL. PINs and passwords are Argon2 hashes; PINs are also mixed with a secret from `.env`. Coordinates, status and times are stored readable, as the brief's table design requires.
 
@@ -195,6 +206,7 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 ### Choices made where the brief was open
 
 - **Expo SDK 54**, because it is the last SDK with `expo-av` and the one App Store Expo Go supports. `expo-av` is deprecated; move to `expo-audio` when you upgrade.
+- **Her own report.** The phone that sent a report keeps a random key for it in its encrypted storage. With that key, after the app's PIN, she can read the report, and change it until a caseworker accepts it. The server stores only a hash of the key. A case code and PIN alone still show only the status. Every change keeps the earlier words, encrypted, in the history the caseworker sees. Deleting a case in the app removes it from the phone only.
 - **Case codes** are `HW-` plus four letters or digits, not only digits: about 920,000 codes instead of 10,000. Five wrong PINs lock a case's lookup for 15 minutes.
 - **Case PIN** is the app PIN she has when she sends the report. Changing the app PIN does not change older cases; the app says so.
 - **Name and icon** are a fixed list: six names and six icons. Android cannot rename an app freely while it runs, only switch between built-in entries. All of them fit a calculator, because an icon called Weather that opens a calculator would raise questions. Edit `mobile/looks.json` to change the list, then rebuild. On iPhone only the name inside the calculator changes.
@@ -251,9 +263,9 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 Checked on 26 December 2026, on Linux.
 
 **Run and passed**
-- All 88 backend tests on a real PostgreSQL 16, including the ones the brief lists.
+- All 94 backend tests on a real PostgreSQL 16, including the ones the brief lists.
 - Database migration, demo data, dashboard type check, lint and production build.
-- The dashboard in Chromium against the live API: the Sidama page, a report without a name, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
+- The dashboard in Chromium against the live API: the Sidama page, a report without a name, a report she changed in the app, both overviews, deleting a caseworker, light and dark, computer and phone width, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
 - The database update, on data made by the first version.
 - The generated Android project: 36 name and icon entries, exactly one switched on.
 - Mobile logic tests, type check, and Android and iOS JavaScript bundles.
@@ -265,6 +277,7 @@ Checked on 26 December 2026, on Linux.
 - **Shaking pages on a phone.** The cause was found by reading the code of React Native and repeating its sums, not on a device.
 - **Language detection and Sidama quality** with the real Addis AI and real voices.
 - **Changing the icon on a phone.** The Android build tools could not be downloaded, so this code has not been compiled. Test it first in your APK.
+- **The Google map picture.** Google was not reachable, so a stand-in filled the frame. Open an emergency case once to check it.
 - **Sending real email.** Tests use a stand-in mail server.
 - **A physical phone or emulator.** SecureStore, GPS, SMS, recording, playback, screenshot blocking, the lock on leaving the app and the installed icon have not run on a device. Test these first.
 - **The real Addis AI service.** There was no key or network access. The requests match what its official SDK (0.19.0) sends, and tests use a stand-in. How often the real model follows the source rule is unknown; if it forgets, she gets the "no checked information" answer.

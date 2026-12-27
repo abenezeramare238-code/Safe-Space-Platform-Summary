@@ -1,4 +1,4 @@
-import { FolderLockIcon } from "@phosphor-icons/react/ssr";
+import { ShieldCheckIcon } from "@phosphor-icons/react/ssr";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -10,7 +10,7 @@ export function AuthCard({ title, description, children }: {
       <Card className="w-full max-w-md">
         <CardHeader>
           <div className="mb-3 flex items-center justify-between">
-            <FolderLockIcon weight="duotone" className="size-10 text-primary" /><ThemeSwitch />
+            <ShieldCheckIcon weight="fill" className="size-10 text-primary" /><ThemeSwitch />
           </div>
           <CardTitle className="text-2xl"><h1>{title}</h1></CardTitle>
           <CardDescription>{description}</CardDescription>

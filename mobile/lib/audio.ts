@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { api, type Language } from './api';
 import { toBase64 } from './bytes';
 
-export const MAX_RECORDING_MS = 120_000;
+export const MAX_RECORDING_SECONDS = 120;
 // A browser (`npm run web`) has no file system: audio lives in memory, behind a blob: address.
 const WEB = Platform.OS === 'web';
 const CLIP_DIR = `${FileSystem.cacheDirectory}s/`;
@@ -59,6 +59,9 @@ export async function startRecording(): Promise<void> {
   }
   recording = started;
 }
+
+export const pauseRecording = async () => { await recording?.pauseAsync(); };
+export const resumeRecording = async () => { await recording?.startAsync(); };
 
 /** Returns the file. The caller must `discard` it as soon as it has been sent. */
 export async function finishRecording(): Promise<string | null> {

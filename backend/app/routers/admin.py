@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete, func, or_, select
@@ -52,19 +52,21 @@ def _median(value: Any) -> Any:
 
 
 @router.get("/analytics")
-async def analytics(db: Db) -> AnalyticsOut:
+async def analytics(db: Db, days: Literal["7", "30", "90"] = "30") -> AnalyticsOut:
+    """`days` is the period of the success measures at the end."""
     now = utcnow()
-    month = now - timedelta(days=30)
+    since = now - timedelta(days=int(days))
     late = now - timedelta(hours=(await system_settings.load(db)).waiting_hours)
     totals = (await db.execute(select(
         func.count(),
         func.count().filter(Report.assigned_to.is_(None), Report.status != "Closed"),
         func.count().filter(Report.status == "New", Report.created_at < late),
         func.count().filter(Report.created_at >= now - timedelta(days=7)),
-        func.count().filter(Report.created_at >= month),
+        func.count().filter(Report.created_at >= now - timedelta(days=30)),
         func.count().filter(Report.is_emergency),
         func.count().filter(Report.is_emergency, Report.acknowledged_at.is_(None)),
-        func.count().filter(Report.created_at >= month, Report.status.in_(("Closed", "Referred"))),
+        func.count().filter(Report.created_at >= since, Report.status.in_(("Closed", "Referred"))),
+        func.count().filter(Report.created_at >= since),
     ).select_from(Report))).one()
     grouped = await db.execute(select(Report.status, func.count()).group_by(Report.status))
     by_status = dict.fromkeys(STATUSES, 0) | {status: count for status, count in grouped}
@@ -76,7 +78,7 @@ async def analytics(db: Db) -> AnalyticsOut:
     judged = or_(Report.acknowledged_at.is_not(None), Report.created_at < now - timedelta(minutes=5))
     alerts = (await db.execute(select(
         _median(wait), func.count().filter(judged), func.count().filter(wait <= 300),
-    ).where(Report.is_emergency, Report.created_at >= month))).one()
+    ).where(Report.is_emergency, Report.created_at >= since))).one()
 
     # From a normal report arriving to the first thing any caseworker does with it.
     first = (select(CaseHistory.report_id, func.min(CaseHistory.created_at).label("at"))
@@ -84,7 +86,7 @@ async def analytics(db: Db) -> AnalyticsOut:
     action = await db.scalar(
         select(_median(func.extract("epoch", first.c.at - Report.created_at)))
         .join(first, first.c.report_id == Report.id)
-        .where(Report.is_emergency.is_(False), Report.created_at >= month))
+        .where(Report.is_emergency.is_(False), Report.created_at >= since))
     return AnalyticsOut(
         total=totals[0], by_status=by_status, unassigned=totals[1], waiting_too_long=totals[2],
         created_last_7_days=totals[3], created_last_30_days=totals[4], active_caseworkers=workers,
@@ -92,7 +94,7 @@ async def analytics(db: Db) -> AnalyticsOut:
         median_emergency_response_minutes=None if alerts[0] is None else round(float(alerts[0]) / 60, 1),
         emergencies_answered_in_5_minutes_percent=round(100 * alerts[2] / alerts[1], 1) if alerts[1] else None,
         median_first_action_hours=None if action is None else round(max(0.0, float(action)) / 3600, 1),
-        closed_or_referred_percent=round(100 * totals[7] / totals[4], 1) if totals[4] else None,
+        closed_or_referred_percent=round(100 * totals[7] / totals[8], 1) if totals[8] else None,
     )
 
 
@@ -190,15 +192,21 @@ async def cancel_invitation(item_id: uuid.UUID, db: Db) -> None:
 
 @router.get("/partners")
 async def list_partners(db: Db) -> list[PartnerOut]:
-    rows = await db.scalars(select(StaffUser).where(StaffUser.role == "partner").order_by(StaffUser.name))
+    rows = await db.scalars(select(StaffUser).where(
+        StaffUser.role == "partner", StaffUser.deleted_at.is_(None)).order_by(StaffUser.name))
     return [PartnerOut.model_validate(r) for r in rows]
+
+
+async def _partner(db: Db, user_id: uuid.UUID) -> StaffUser:
+    user = await _get(db, StaffUser, user_id)
+    if user.role != "partner" or user.deleted_at:
+        raise HTTPException(404, "not_found")
+    return user
 
 
 @router.patch("/partners/{user_id}")
 async def update_partner(user_id: uuid.UUID, body: PartnerUpdate, db: Db) -> PartnerOut:
-    user = await _get(db, StaffUser, user_id)
-    if user.role != "partner":
-        raise HTTPException(404, "not_found")
+    user = await _partner(db, user_id)
     if body.temporary_password:
         user.password_hash = hash_password(body.temporary_password)
         user.must_change_password = True
@@ -213,6 +221,15 @@ async def update_partner(user_id: uuid.UUID, body: PartnerUpdate, db: Db) -> Par
         await hub.drop(user.id)
         await hub.to_all({"type": "refresh"})
     return PartnerOut.model_validate(user)
+
+
+@router.delete("/partners/{user_id}", status_code=204)
+async def delete_partner(user_id: uuid.UUID, db: Db) -> None:
+    user = await _partner(db, user_id)
+    await cases.delete_worker(db, user)
+    await db.commit()
+    await hub.drop(user.id)
+    await hub.to_all({"type": "refresh"})
 
 
 # ---- contacts -----------------------------------------------------------

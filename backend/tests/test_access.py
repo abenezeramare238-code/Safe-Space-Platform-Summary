@@ -7,7 +7,9 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
-from app.models import Report
+from app.models import Report, StaffUser
+
+from .conftest import PASSWORD
 
 SECRETS = ("Demo details of what happened", "Demo Name", "Demo Address 12", "+251900000055",
            "mornings only")
@@ -126,6 +128,37 @@ async def test_deactivation_ends_sessions_and_requeues_cases(world, anon, login,
     assert (await client.get("/partner/cases")).status_code == 401
     queue = (await coworker.get("/partner/cases", params={"view": "unassigned"})).json()
     assert [c["id"] for c in queue] == [str(case.id)]
+
+
+async def test_deleted_account_is_gone_but_its_work_is_not(world, anon, login, report_body):
+    first, second = await _case(anon, report_body), await _case(anon, report_body)
+    holder = world.a1 if first.assigned_to == world.a1.id else world.a2
+    other = world.a2 if holder is world.a1 else world.a1
+    client, admin, coworker = await login(holder), await login(world.admin), await login(other)
+    await client.post(f"/partner/cases/{first.id}/status", json={"status": "Closed", "note": None})
+    third = await _case(anon, report_body)
+    assert third.assigned_to == holder.id and second.assigned_to == other.id
+
+    path = f"/admin/partners/{holder.id}"
+    for refused in (await coworker.delete(path), await anon.delete(path)):
+        assert refused.status_code in (401, 403)
+    assert (await admin.delete(path)).status_code == 204
+    assert (await client.get("/partner/cases")).status_code == 401
+    assert (await anon.post("/auth/login", json={"email": holder.email, "password": PASSWORD})).status_code == 401
+    assert holder.email not in (await admin.get("/admin/partners")).text
+    for again in (await admin.delete(path), await admin.patch(path, json={"is_active": True})):
+        assert again.status_code == 404
+    assert (await admin.delete(f"/admin/partners/{world.admin.id}")).status_code == 404
+
+    queue = (await coworker.get("/partner/cases", params={"view": "unassigned"})).json()
+    assert [c["id"] for c in queue] == [str(third.id)]
+    history = (await coworker.get(f"/partner/cases/{first.id}")).json()["history"]
+    assert holder.name in [h["actor_name"] for h in history]
+    assert (await _case(anon, report_body)).assigned_to == other.id
+    async with SessionLocal() as db:
+        row = await db.get(StaffUser, holder.id)
+        assert row.phone is None and "example.com" not in row.email
+    assert (await admin.post("/admin/invitations", json={"email": holder.email, "expires_in_days": 7})).status_code == 201
 
 
 async def test_logout_ends_the_session_everywhere(world, login):

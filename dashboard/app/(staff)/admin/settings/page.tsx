@@ -1,5 +1,6 @@
 "use client";
 
+import { GearSixIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Contacts } from "@/components/contacts";
@@ -23,7 +24,7 @@ function Section({ title, description, children }: { title: string; description:
   return (
     <Card>
       <CardHeader><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader>
-      <CardContent className="grid max-w-xl gap-5">{children}</CardContent>
+      <CardContent className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">{children}</CardContent>
     </Card>
   );
 }
@@ -61,8 +62,10 @@ function TestAi() {
   }
   return (
     <div className="grid gap-3">
-      <Button type="button" variant="outline" className="w-fit" disabled={busy} onClick={run}>{busy ? "Testing, up to a minute" : "Test Addis AI"}</Button>
-      <p className="text-xs text-muted-foreground">Sends one test sentence through each service. It uses a little credit.</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={run}>{busy ? "Testing, up to a minute" : "Test Addis AI"}</Button>
+        <p className="min-w-52 flex-1 text-xs text-muted-foreground">Sends one test sentence through each service. It uses a little credit.</p>
+      </div>
       <FormError text={error} />
       {results && (
         <ul className="grid gap-2 text-sm" aria-live="polite">
@@ -105,26 +108,32 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
   }
 
   return (
-    <form onSubmit={save} className="grid gap-6">
+    <form onSubmit={save} className="grid gap-4">
       <Section title="Name" description="Shown on this dashboard, in invitations, and inside the private part of the app. The app’s disguise does not change.">
         <Field label="Platform name">{(id) => <Input id={id} value={v.platform_name} required maxLength={60} onChange={(e) => set({ platform_name: e.target.value })} />}</Field>
         <Field label="Tagline">{(id) => <Input id={id} value={v.tagline} required maxLength={160} onChange={(e) => set({ tagline: e.target.value })} />}</Field>
       </Section>
       <Section title="The app" description="Phones pick up changes the next time they are online.">
+        <div className="grid gap-4">
         <Field label="Tutorial video" hint="A YouTube link that starts with https://. Opened by the Tutorial button on the home page.">
           {(id) => <Input id={id} type="url" value={v.tutorial_url ?? ""} maxLength={300} placeholder="https://youtu.be/..." onChange={(e) => set({ tutorial_url: e.target.value })} />}
         </Field>
         <Field label="Police number" hint="Leave empty to hide the police button.">
           {(id) => <Input id={id} value={v.police_phone ?? ""} pattern="\+?[0-9]{3,15}" onChange={(e) => set({ police_phone: e.target.value })} />}
         </Field>
+        </div>
+        <div className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
         <Field label="AI legal advisor" hint="When off, the app offers a report or a call instead.">
           {(id) => <Switch id={id} checked={v.advisor_enabled} onCheckedChange={(on) => set({ advisor_enabled: on })} />}
         </Field>
         <Field label="Speaking and reading aloud" hint="Sends voice to Addis AI. When off, she can only type.">
           {(id) => <Switch id={id} checked={v.voice_enabled} disabled={!v.advisor_enabled} onCheckedChange={(on) => set({ voice_enabled: on })} />}
         </Field>
+        </div>
         <Ready ok={v.advisor_ready} yes="An Addis AI key is in place." no="Add ADDIS_API_KEY to the server’s .env file." />
         <TestAi />
+        </div>
       </Section>
       <Section title="Cases and invitations" description="For caseworkers.">
         <Field label="Mark a new case as waiting too long after (hours)">
@@ -137,7 +146,7 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
             </NativeSelect>
           )}
         </Field>
-        <Ready ok={v.email_ready} yes="Invitations are sent by email." no="Copy each invitation link yourself, or add the SMTP values to the server’s .env file." />
+        <div className="lg:col-span-2"><Ready ok={v.email_ready} yes="Invitations are sent by email." no="Copy each invitation link yourself, or add the SMTP values to the server’s .env file." /></div>
       </Section>
       <div className="flex items-center gap-4"><Button type="submit" size="lg" disabled={busy}>Save settings</Button><FormError text={error} /></div>
     </form>
@@ -149,15 +158,15 @@ export default function SettingsPage() {
   const { data, error, reload } = useData<SystemSettings>("/admin/settings");
   return (
     <>
-      <PageTitle title="Settings" />
+      <PageTitle icon={GearSixIcon} title="Settings" />
       <Tabs defaultValue="system">
         <TabsList><TabsTrigger value="system">System</TabsTrigger><TabsTrigger value="contacts">Contacts</TabsTrigger><TabsTrigger value="sidama">Sidama</TabsTrigger></TabsList>
-        <TabsContent value="system" className="mt-4">
+        <TabsContent value="system" className="mt-2">
           <FormError text={error} />
           {data ? <SettingsForm saved={data} onSaved={(s) => { setBrand(s); reload(); }} /> : !error && <Skeleton className="h-64" />}
         </TabsContent>
-        <TabsContent value="contacts" className="mt-4"><Contacts /></TabsContent>
-        <TabsContent value="sidama" className="mt-4"><SidamaTexts /></TabsContent>
+        <TabsContent value="contacts" className="mt-2"><Contacts /></TabsContent>
+        <TabsContent value="sidama" className="mt-2"><SidamaTexts /></TabsContent>
       </Tabs>
     </>
   );
