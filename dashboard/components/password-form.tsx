@@ -33,8 +33,8 @@ export function PasswordForm({ me }: { me: Me }) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="@container grid gap-4">
-      <div className="grid items-start gap-4 @xl:grid-cols-3">
+    <form method="post" onSubmit={submit} className="grid gap-5">
+      <div className="grid gap-5">
         <Field label={me.must_change_password ? "Temporary password" : "Current password"}>
           {(id) => <Input id={id} name="current_password" type="password" autoComplete="current-password" required />}
         </Field>
@@ -46,7 +46,7 @@ export function PasswordForm({ me }: { me: Me }) {
         </Field>
       </div>
       <FormError text={error} />
-      <Button type="submit" size="lg" className="@xl:w-fit" disabled={busy}>Save password</Button>
+      <Button type="submit" size="lg" disabled={busy}>Save password</Button>
     </form>
   );
 }

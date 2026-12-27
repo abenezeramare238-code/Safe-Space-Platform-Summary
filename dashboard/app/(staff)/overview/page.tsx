@@ -6,7 +6,7 @@ import { EmergencyBadge, IconTitle, StatusBadge, WaitingBadge } from "@/componen
 import { FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
 import { StatCard } from "@/components/stat-card";
-import { TopActions, type Notice } from "@/components/top-actions";
+import { TopActions } from "@/components/top-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,22 +20,17 @@ export default function CaseworkerOverview() {
   const { version, summary, emergencies } = useAlerts();
   const { data, error } = useData<CaseRow[]>("/partner/cases?view=mine", version);
   const open = data?.filter((c) => c.status !== "Closed").slice(0, 6);
-  const notices: Notice[] = [
-    ...(emergencies.length ? [{ text: `Emergency alerts nobody has answered: ${emergencies.length}`, href: "/cases?view=unassigned", emergency: true }] : []),
-    ...(summary?.my_new ? [{ text: `New cases for you: ${summary.my_new}`, href: "/cases" }] : []),
-    ...(summary?.unassigned ? [{ text: `Cases with no caseworker: ${summary.unassigned}`, href: "/cases?view=unassigned" }] : []),
-  ];
   return (
     <>
-      <PageTitle icon={ChartBarIcon} title="Overview" description="Your cases and your organization’s open work."><TopActions notices={notices} /></PageTitle>
+      <PageTitle icon={ChartBarIcon} title="Overview" description="Your cases and your organization’s open work."><TopActions /></PageTitle>
       <FormError text={error} />
       {!summary ? <Skeleton className="h-28" /> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard icon={SparkleIcon} tint="green" value={summary.my_new} label="New for you" href="/cases" />
-          <StatCard icon={FolderUserIcon} tint="blue" value={summary.my_open} label="Your open cases" href="/cases" />
-          <StatCard icon={FolderOpenIcon} tint="orange" value={summary.unassigned} label="Cases with no caseworker" attention={summary.unassigned > 0} href="/cases?view=unassigned" />
-          <StatCard icon={emergencies.length ? WarningIcon : FoldersIcon} tint={emergencies.length ? "red" : "purple"} value={emergencies.length || summary.organization_open}
-            label={emergencies.length ? "Alerts nobody has answered" : "Open in the whole organization"} href="/cases?view=all" />
+          <StatCard icon={SparkleIcon} value={summary.my_new} label="New for you" href="/cases" />
+          <StatCard icon={FolderUserIcon} value={summary.my_open} label="Your open cases" href="/cases" />
+          <StatCard icon={FolderOpenIcon} value={summary.unassigned} label="Cases with no caseworker" attention={summary.unassigned > 0} href="/cases?view=unassigned" />
+          <StatCard icon={emergencies.length ? WarningIcon : FoldersIcon} value={emergencies.length || summary.organization_open}
+            attention={emergencies.length > 0} emergency label={emergencies.length ? "Alerts nobody has answered" : "Open in the whole organization"} href="/cases?view=all" />
         </div>
       )}
       <Card className="mt-5">

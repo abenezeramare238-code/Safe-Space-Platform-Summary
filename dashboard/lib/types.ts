@@ -25,7 +25,7 @@ export interface CaseDetail extends CaseRow {
   location_accuracy_m: number | null; location_is_last_known: boolean; acknowledged_at: string | null;
   history: HistoryRow[];
 }
-export interface Summary { my_new: number; my_open: number; unassigned: number; organization_open: number }
+export interface Summary { my_new: number; my_open: number; unassigned: number; organization_open: number; alarm_sound: string; alarm_version: string | null }
 export interface Emergency {
   id: string; case_code: string; latitude: number | null; longitude: number | null;
   accuracy_m: number | null; is_last_known: boolean; map_url: string | null; created_at: string;
@@ -42,7 +42,7 @@ export interface PublicSettings {
   advisor_enabled: boolean; voice_enabled: boolean;
 }
 export interface SystemSettings extends PublicSettings {
-  waiting_hours: number; invite_days: number | null; email_ready: boolean; advisor_ready: boolean;
+  waiting_hours: number; alarm_sound: string; alarm_audio_name: string | null; invite_days: number | null; email_ready: boolean; advisor_ready: boolean;
 }
 export interface Contact {
   id: string; label: string; phone: string | null; telegram: string | null;
@@ -62,6 +62,10 @@ export interface Analytics {
   emergencies_total: number; emergencies_unacknowledged: number;
   median_emergency_response_minutes: number | null; emergencies_answered_in_5_minutes_percent: number | null;
   median_first_action_hours: number | null; closed_or_referred_percent: number | null;
+  timeline: { start: string; written: number; emergencies: number }[];
+  caseworkers: { name: string; open: number; finished: number }[];
 }
 export interface AppText { key: string; amharic: string; english: string; text: string | null; checked: boolean }
 export interface AppTexts { working: boolean; rows: AppText[] }
+export interface MyAnnouncement { id: string; title: string; text: string; created_at: string; read_at: string | null }
+export interface SentAnnouncement extends Omit<MyAnnouncement, "read_at"> { to_all: boolean; readers: { name: string; read_at: string | null }[] }

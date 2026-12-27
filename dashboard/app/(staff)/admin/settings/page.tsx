@@ -3,6 +3,7 @@
 import { GearSixIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AlarmSound } from "@/components/alarm-sound";
 import { Contacts } from "@/components/contacts";
 import { Field, FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
@@ -109,7 +110,7 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
 
   return (
     <form onSubmit={save} className="grid gap-4">
-      <Section title="Name" description="Shown on this dashboard, in invitations, and inside the private part of the app. The app’s disguise does not change.">
+      <Section title="Name" description="Shown on this dashboard and in invitations. The app’s home page shows the logo, and its disguise does not change.">
         <Field label="Platform name">{(id) => <Input id={id} value={v.platform_name} required maxLength={60} onChange={(e) => set({ platform_name: e.target.value })} />}</Field>
         <Field label="Tagline">{(id) => <Input id={id} value={v.tagline} required maxLength={160} onChange={(e) => set({ tagline: e.target.value })} />}</Field>
       </Section>
@@ -135,7 +136,7 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
         <TestAi />
         </div>
       </Section>
-      <Section title="Cases and invitations" description="For caseworkers.">
+      <Section title="Cases, alarm and invitations" description="For caseworkers.">
         <Field label="Mark a new case as waiting too long after (hours)">
           {(id) => <Input id={id} type="number" min={1} max={720} required value={v.waiting_hours} className="w-28" onChange={(e) => set({ waiting_hours: Number(e.target.value) })} />}
         </Field>
@@ -146,6 +147,7 @@ function SettingsForm({ saved, onSaved }: { saved: SystemSettings; onSaved: (s: 
             </NativeSelect>
           )}
         </Field>
+        <div className="lg:col-span-2"><AlarmSound value={v.alarm_sound} file={v.alarm_audio_name} onChange={(alarm_sound) => set({ alarm_sound })} onFile={(alarm_audio_name) => set({ alarm_audio_name })} /></div>
         <div className="lg:col-span-2"><Ready ok={v.email_ready} yes="Invitations are sent by email." no="Copy each invitation link yourself, or add the SMTP values to the server’s .env file." /></div>
       </Section>
       <div className="flex items-center gap-4"><Button type="submit" size="lg" disabled={busy}>Save settings</Button><FormError text={error} /></div>

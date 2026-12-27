@@ -46,9 +46,9 @@ VERIFIED INFORMATION
 
 # Fixed answers, used in place of anything that did not come from the knowledge base.
 NOT_FOUND = {
-    "am": "ስለዚህ የተረጋገጠ መረጃ የለኝም፤ ስለዚህ መገመት አልፈልግም። የጉዳይ ሠራተኛ ሊረዳሽ ይችላል። ከመነሻ ገጹ ማግኘትና ሪፖርት የሚለውን ተጫኚ።",
+    "am": "ስለዚህ የተረጋገጠ መረጃ የለኝም፤ ስለዚህ መገመት አልፈልግም። የጉዳይ ሠራተኛ ሊረዳሽ ይችላል። ከመነሻ ገጹ ሪፖርት ጻፊ የሚለውን ተጫኚ፤ ለመደወል በቅንብሮች ውስጥ ድጋፍና ግንኙነት የሚለውን ክፈቺ።",
     "en": "I do not have checked information about this, and I do not want to guess. "
-          "A caseworker can help you. On the home page, press Contact and report.",
+          "A caseworker can help you. On the home page, press Write a report. To call, open Support and contact in Settings.",
 }
 OFF_TOPIC = {
     "am": "እኔ መርዳት የምችለው ስለ ደህንነትሽ፣ ስለ መብትሽ፣ ስለ ሪፖርት እና ይህን መተግበሪያ ስለ መጠቀም ብቻ ነው። ስለ እነዚህ ጠይቂኝ።",

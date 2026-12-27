@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { PartnerBell } from "@/components/announcements";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { Loading } from "@/components/loading";
 import { AdminLinks, PartnerLinks, PartnerStatus, Shell } from "@/components/shell";
@@ -26,7 +27,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   return (
     <AlertsProvider>
       <EmergencyBanner />
-      <Shell me={me} links={<PartnerLinks />} status={<PartnerStatus />}>{children}</Shell>
+      <Shell me={me} bell={<PartnerBell />} links={<PartnerLinks />} status={<PartnerStatus />}>{children}</Shell>
     </AlertsProvider>
   );
 }

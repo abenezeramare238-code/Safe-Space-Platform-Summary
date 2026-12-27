@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { ContactList } from '@/components/contact-list';
-import { Group } from '@/components/group';
+import { Group, Row } from '@/components/group';
 import { LookPicker } from '@/components/look-picker';
 import { PinPad } from '@/components/pin-pad';
+import { Popup } from '@/components/popup';
 import { Body, Bullets, Button, Card, Choices, Note, Problem, Screen, Title } from '@/components/ui';
 import { useApp } from '@/lib/app-state';
 import { canAutoSms } from '@/lib/auto-sms';
@@ -15,7 +16,9 @@ import { LANGUAGES } from '@/lib/strings';
 import { useTheme } from '@/lib/theme';
 
 type Section = 'support' | 'look' | 'storage' | 'sms';
-type View = 'video' | 'list' | 'current' | 'new' | 'again' | 'chat' | 'codes' | 'look';
+/** Full pages: the PIN and the look. Small things open in a popup over the list. */
+type View = 'list' | 'current' | 'new' | 'again' | 'look';
+type Pop = 'contacts' | 'privacy' | 'video' | 'chat' | 'codes';
 
 export default function Settings() {
   const { t, language, setLanguage, changePin, forgetCases, cases, look, setLook, autoSms, setAutoSms, settings } = useApp();
@@ -24,6 +27,7 @@ export default function Settings() {
   const { color } = useTheme();
   const [open, setOpen] = useState<Section | null>(null);
   const [view, setView] = useState<View>('list');
+  const [pop, setPop] = useState<Pop | null>(null);
   const [next, setNext] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -44,8 +48,8 @@ export default function Settings() {
   }
 
   async function onErase() {
-    if (view === 'chat') await store.erase('chat'); else await forgetCases();
-    go('list');
+    if (pop === 'chat') await store.erase('chat'); else await forgetCases();
+    setPop(null);
     setDone(t.cleared);
   }
 
@@ -68,63 +72,64 @@ export default function Settings() {
         {view === 'current' && cases.length > 0 && <Note>{t.pinCaseNote}</Note>}
         <Problem>{problem}</Problem>
         <PinPad key={view} onDone={onPin} />
-        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
-      </>
-    );
-  } else if (view === 'video') {
-    cover = (
-      <>
-        <Title>{t.tutorialAsk}</Title>
-        <Body>{t.tutorialBody}</Body>
-        <Button icon="play-circle-outline" label={t.tutorialOpen} onPress={() => { go('list'); void Linking.openURL(settings.tutorial_url!); }} />
-        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
       </>
     );
   } else if (view === 'look') {
     cover = (
       <>
         <Title>{t.lookTitle}</Title>
+        <Note>{t.lookBody}</Note>
         <LookPicker value={draft} onChange={setDraft} />
         {canChangeIcon && <Note>{t.lookClose}</Note>}
         <Button label={t.lookSave} onPress={onLook} />
-        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
-      </>
-    );
-  } else if (view !== 'list') {
-    cover = (
-      <>
-        <Title>{view === 'chat' ? t.clearChatAsk : t.clearCodesAsk}</Title>
-        <Button icon="delete" label={t.delete} onPress={onErase} />
-        <Button kind="soft" label={t.cancel} onPress={() => go('list')} />
       </>
     );
   }
+
+  const close = () => setPop(null);
+  const popup = pop && (
+    <Popup title={{ contacts: t.contactsTitle, privacy: t.privacyTitle, video: t.watchVideo, chat: t.clearChat, codes: t.clearCodes }[pop]} onClose={close}>
+      {pop === 'contacts' && <ContactList />}
+      {pop === 'privacy' && <Bullets items={t.privacy} icon="shield-check" />}
+      {pop === 'video' && (
+        <>
+          <Body>{t.tutorialBody}</Body>
+          <Button icon="play-circle-outline" label={t.tutorialOpen} onPress={() => { close(); void Linking.openURL(settings.tutorial_url!); }} />
+        </>
+      )}
+      {(pop === 'chat' || pop === 'codes') && (
+        <>
+          <Body>{pop === 'chat' ? t.clearChatAsk : t.clearCodesAsk}</Body>
+          <Button icon="delete" label={t.delete} onPress={onErase} />
+          <Button kind="soft" label={t.cancel} onPress={close} />
+        </>
+      )}
+    </Popup>
+  );
+  const show = (name: Pop) => { setDone(null); setPop(name); };
 
   const toggle = (name: Section) => { setDone(null); setOpen(open === name ? null : name); };
   const heading = (text: string) => <Body style={{ fontWeight: '700' }}>{text}</Body>;
 
   return (
-    <Screen title={t.settings} cover={cover} onBack={view === 'list' ? undefined : () => go('list')}>
+    <Screen title={t.settings} cover={cover} popup={popup} onBack={pop ? close : view === 'list' ? undefined : () => go('list')}>
       {done && <Card tone="soft"><Body style={{ fontWeight: '700', color: color.onFoam }}>{done}</Body></Card>}
       <Group icon="lifebuoy" title={t.supportTitle} sub={t.supportSub} open={open === 'support'} onPress={() => toggle('support')}>
-        <Button kind="soft" icon="play-circle-outline" label={t.tourTitle} onPress={() => router.push('/tutorial')} />
-        {settings.tutorial_url && <Button kind="soft" icon="youtube" label={t.watchVideo} onPress={() => go('video')} />}
-        {heading(t.contactsTitle)}
-        <ContactList />
-        {heading(t.privacyTitle)}
-        <Bullets items={t.privacy} icon="shield-check" />
+        <Row icon="play-circle-outline" label={t.tourTitle} onPress={() => router.push('/tutorial')} />
+        {settings.tutorial_url && <Row icon="youtube" label={t.watchVideo} onPress={() => show('video')} />}
+        <Row icon="phone-outline" label={t.contactsTitle} onPress={() => show('contacts')} />
+        <Row icon="shield-check-outline" label={t.privacyTitle} onPress={() => show('privacy')} />
       </Group>
       <Group icon="palette-outline" title={t.appearTitle} sub={t.appearSub} open={open === 'look'} onPress={() => toggle('look')}>
         {heading(t.language)}
         <Choices options={LANGUAGES} value={language} onChange={(next) => { setDone(null); setLanguage(next); }} />
         {heading(t.modeTitle)}
         <Choices value={appearance} onChange={setAppearance} options={[['system', t.lookSystem, 'cellphone'], ['light', t.lookLight, 'weather-sunny'], ['dark', t.lookDark, 'weather-night']]} />
-        {heading(t.lookSetting)}
-        <Button kind="soft" icon="apps" label={t.lookTitle} onPress={() => { setDraft(look); go('look'); }} />
+        <Row icon="apps" label={t.lookSetting} onPress={() => { setDraft(look); go('look'); }} />
       </Group>
       <Group icon="database-outline" title={t.storageTitle} sub={t.storageSub} open={open === 'storage'} onPress={() => toggle('storage')}>
-        <Button kind="soft" icon="chat-remove-outline" label={t.clearChat} onPress={() => go('chat')} />
-        <Button kind="soft" icon="folder-remove-outline" label={t.clearCodes} disabled={!cases.length} onPress={() => go('codes')} />
+        <Row icon="chat-remove-outline" label={t.clearChat} onPress={() => show('chat')} />
+        <Row icon="folder-remove-outline" label={t.clearCodes} disabled={!cases.length} onPress={() => show('codes')} />
       </Group>
       {canAutoSms && (
         <Group icon="message-alert-outline" title={t.offlineSms} open={open === 'sms'} onPress={() => toggle('sms')}>

@@ -64,7 +64,7 @@ function JsonTools({ rows, reload }: { rows: Knowledge[]; reload: () => void }) 
 
 export default function KnowledgePage() {
   return (
-    <ResourcePage<Knowledge> pageSize={8} icon={BookOpenTextIcon}
+    <ResourcePage<Knowledge> pageSize={10} icon={BookOpenTextIcon}
       path="/admin/knowledge-base" title="Knowledge base" noun="Entry" empty="No entries yet. The AI can only cite what is here."
       description="The AI answers only from these entries and the questions. If nothing here fits, it says that it does not know. Have a lawyer check every legal entry. Never paste real case details."
       actions={(rows, reload) => <JsonTools rows={rows} reload={reload} />}

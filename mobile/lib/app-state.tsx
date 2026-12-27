@@ -47,6 +47,8 @@ interface AppValue {
   /** Runs a system permission prompt, which Android counts as leaving the app. */
   withoutLocking: <T>(task: () => Promise<T>) => Promise<T>;
   addCase: (code: string, key?: string) => void;
+  /** Saves the key of a report that had none. */
+  keepKey: (code: string, key: string) => void;
   /** Removes one code from this phone. The caseworkers keep the report. */
   removeCase: (code: string) => void;
   forgetCases: () => Promise<void>;
@@ -177,6 +179,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const keepKey = useCallback((code: string, key: string) => {
+    setCases((old) => {
+      const next = old.map((c) => (c.code === code ? { ...c, key } : c));
+      void store.write('cases', next);
+      return next;
+    });
+  }, []);
+
   const removeCase = useCallback((code: string) => {
     setCases((old) => {
       const next = old.filter((c) => c.code !== code);
@@ -191,9 +201,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, language, t: stringsFor(language, remote.sidama), contacts, cases, settings: remote.settings,
     // Never show questions in a language she has just switched away from.
     faqs: remote.faqLanguage === language ? remote.faqs : [], look, autoSms, unlocked: pin !== null, pin, setLanguage, setLook, setAutoSms,
-    completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, removeCase, forgetCases, sync,
+    completeSetup, tryUnlock, changePin, lock, withoutLocking, addCase, keepKey, removeCase, forgetCases, sync,
   }), [ready, language, contacts, cases, remote, look, autoSms, pin, setLanguage, setLook, setAutoSms, completeSetup, tryUnlock, changePin, lock,
-    withoutLocking, addCase, removeCase, forgetCases, sync]);
+    withoutLocking, addCase, keepKey, removeCase, forgetCases, sync]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

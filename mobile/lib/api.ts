@@ -92,6 +92,8 @@ export const api = {
   emergency: (body: object) => json<{ case_code: string }>('/reports/emergency', body, 10_000),
   lookup: (case_code: string, pin: string) => json<CaseStatus>('/reports/lookup', { case_code, pin }),
   openMine: (case_code: string, owner_key: string) => json<OwnReport>('/reports/mine', { case_code, owner_key }),
+  /** For a report from an older version: its code and PIN give it this phone's key. */
+  linkMine: (case_code: string, owner_key: string, pin: string) => json<OwnReport>('/reports/mine/link', { case_code, owner_key, pin }),
   editMine: (case_code: string, owner_key: string, text: ReportText) =>
     json<OwnReport>('/reports/mine/edit', { case_code, owner_key, ...text }, 30_000),
   chat: (message: string, language: Language, history: Turn[]) =>

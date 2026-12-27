@@ -209,3 +209,23 @@ async def test_her_name_is_optional(world, anon, login, report_body):
         assert detail["name"] is None and detail["phone"] == report_body["phone"]
     assert len(items) == 3
     assert (await anon.post("/reports", json=body | {"phone": ""})).status_code == 422
+
+
+async def test_a_closed_case_moves_to_history_and_back(world, anon, login, report_body):
+    for _ in range(2):
+        await anon.post("/reports", json=report_body)
+    worker = await login(world.a1)
+
+    async def listed(**params):
+        return {c["id"] for c in (await worker.get("/partner/cases", params={"view": "all", **params})).json()}
+
+    everything = await listed()
+    case = next(iter(everything))
+    assert len(everything) == 2 and await listed(closed=True) == set()
+    await worker.post(f"/partner/cases/{case}/status", json={"status": "Closed", "note": None})
+    assert await listed() == everything - {case} and await listed(closed=True) == {case}
+    assert (await worker.get(f"/partner/cases/{case}")).status_code == 200
+    await worker.post(f"/partner/cases/{case}/status", json={"status": "In progress", "note": None})
+    assert await listed() == everything and await listed(closed=True) == set()
+    outsider = await login(world.b1)
+    assert (await outsider.get("/partner/cases", params={"view": "all", "closed": True})).json() == []

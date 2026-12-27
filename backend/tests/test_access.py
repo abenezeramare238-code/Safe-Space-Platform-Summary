@@ -74,6 +74,7 @@ async def test_no_admin_reply_contains_survivor_data(world, anon, login, report_
     case = await _case(anon, report_body)
     await anon.post("/reports/emergency", json={"latitude": 7.0512345, "longitude": 38.4712345})
     admin = await login(world.admin)
+    await admin.put("/admin/settings/alarm-audio", content=b"ID3 demo")
     for path, operations in app.openapi()["paths"].items():
         if path.startswith("/admin") and "get" in operations and "{" not in path:
             response = await admin.get(path)

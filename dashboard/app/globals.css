@@ -34,15 +34,10 @@
   --wave-2: rgb(150 226 208 / 0.36);
   --panel: #e3f8f1;
   --line-soft: #bfe6da;
+  --series-1: #12907b;
+  --series-2: #b3122d;
+  --rest: #c3d0d2;
   --track: #e8eef0;
-  --tint-green: #d3f3e6;
-  --ink-green: #0d8a69;
-  --tint-blue: #dde8fd;
-  --ink-blue: #2a63d6;
-  --tint-purple: #ebe1fa;
-  --ink-purple: #7a45c4;
-  --tint-orange: #fdeadb;
-  --ink-orange: #c4600c;
 }
 
 [data-theme="dark"] {
@@ -74,15 +69,10 @@
   --wave-2: rgb(64 150 140 / 0.2);
   --panel: #174640;
   --line-soft: #2f6b61;
+  --series-1: #3fb39b;
+  --series-2: #d8435c;
+  --rest: #5b7c84;
   --track: #24474f;
-  --tint-green: #1d5a4c;
-  --ink-green: #8be8cc;
-  --tint-blue: #24447c;
-  --ink-blue: #b4cdff;
-  --tint-purple: #4a3477;
-  --ink-purple: #d8c2ff;
-  --tint-orange: #6b3d18;
-  --ink-orange: #ffc896;
 }
 
 @theme inline {

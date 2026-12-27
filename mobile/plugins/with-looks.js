@@ -1,5 +1,5 @@
 /**
- * Adds a launcher entry for every name and icon in looks.json (Android).
+ * Adds a launcher entry for every name with every icon of its kind in looks.json (Android).
  *
  * Android has no way to rename an app while it runs. It can only switch between entries
  * that were built in, so the choices are a fixed list. modules/disguise does the switching.
@@ -7,9 +7,10 @@
 const { withAndroidManifest, withDangerousMod, AndroidConfig } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
-const { names, icons } = require('../looks.json');
+const { kinds } = require('../looks.json');
 
-const DEFAULT = `${names[0].id}_${icons[0].id}`;
+const icons = kinds.flatMap((kind) => kind.icons);
+const DEFAULT = `${kinds[0].names[0].id}_${kinds[0].icons[0].id}`;
 const isLauncher = (filter) =>
   filter.category?.some((c) => c.$['android:name'] === 'android.intent.category.LAUNCHER');
 
@@ -25,7 +26,7 @@ const withEntries = (config) =>
       application.$['android:usesCleartextTraffic'] = 'true';
     }
 
-    application['activity-alias'] = names.flatMap((name) => icons.map((icon) => {
+    application['activity-alias'] = kinds.flatMap((kind) => kind.names.flatMap((name) => kind.icons.map((icon) => {
       const id = `${name.id}_${icon.id}`;
       return {
         $: {
@@ -42,7 +43,7 @@ const withEntries = (config) =>
           category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }],
         }],
       };
-    }));
+    })));
     return mod;
   });
 

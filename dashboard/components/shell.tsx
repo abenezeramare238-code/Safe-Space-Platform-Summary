@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  BookOpenTextIcon, ChartBarIcon, FoldersIcon, GearSixIcon, KeyIcon, QuestionIcon,
-  ShieldCheckIcon, SignOutIcon, SpeakerHighIcon, UserIcon, UsersThreeIcon, type Icon,
+  BookOpenTextIcon, ChartBarIcon, ClockCounterClockwiseIcon, FoldersIcon, GearSixIcon, KeyIcon, MegaphoneIcon, QuestionIcon,
+  SignOutIcon, SpeakerHighIcon, UserIcon, UsersThreeIcon, type Icon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Logo } from "@/components/logo";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ type Item = { href: string; label: string; short?: string; icon: Icon; badge?: n
 const ADMIN_LINKS: Item[] = [
   { href: "/admin", label: "Overview", icon: ChartBarIcon },
   { href: "/admin/partners", label: "Caseworkers", short: "Staff", icon: UsersThreeIcon },
+  { href: "/admin/announcements", label: "Announcements", short: "News", icon: MegaphoneIcon },
   { href: "/admin/faqs", label: "Questions", short: "FAQs", icon: QuestionIcon },
   { href: "/admin/knowledge", label: "Knowledge base", short: "Law", icon: BookOpenTextIcon },
   { href: "/admin/settings", label: "Settings", icon: GearSixIcon },
@@ -61,10 +63,11 @@ export function PartnerStatus() {
 export function PartnerLinks() {
   const { summary } = useAlerts();
   const path = usePathname();
-  const at = ["/overview", "/cases", "/account/profile", "/account/password"].findIndex((href) => path.startsWith(href));
+  const at = ["/overview", "/cases", "/history", "/account/profile", "/account/password"].findIndex((href) => path.startsWith(href));
   return <Menu at={at} items={[
     { href: "/overview", label: "Overview", icon: ChartBarIcon },
     { href: "/cases", label: "Cases", icon: FoldersIcon, badge: summary?.my_new },
+    { href: "/history", label: "History", icon: ClockCounterClockwiseIcon },
     { href: "/account/profile", label: "Profile", icon: UserIcon },
     { href: "/account/password", label: "Password", icon: KeyIcon },
   ]} />;
@@ -75,19 +78,20 @@ export function AdminLinks() {
   return <Menu items={ADMIN_LINKS} at={ADMIN_LINKS.findIndex((l) => l.href === path)} />;
 }
 
-export function Shell({ me, links, status, children }: {
-  me: Me; links: React.ReactNode; status?: React.ReactNode; children: React.ReactNode;
+export function Shell({ me, links, bell, status, children }: {
+  me: Me; bell?: React.ReactNode; links: React.ReactNode; status?: React.ReactNode; children: React.ReactNode;
 }) {
   const { signOut, brand } = useSession();
   return (
-    <div className="max-lg:pb-28 lg:grid lg:min-h-svh lg:grid-cols-[15.5rem_1fr]">
+    <div className="max-lg:pb-28 lg:grid lg:min-h-svh lg:grid-cols-[16.5rem_1fr]">
       <aside className="side flex flex-col gap-3 p-3 lg:sticky lg:top-0 lg:h-svh lg:gap-5 lg:overflow-y-auto lg:rounded-r-3xl lg:p-3 lg:pt-5 lg:shadow-[0_6px_24px_var(--shade)]">
-        <div className="flex items-center gap-2.5 lg:px-2">
-          <ShieldCheckIcon weight="fill" className="size-9 shrink-0 text-primary" />
+        <div className="flex items-center gap-2 lg:gap-1.5 lg:px-1">
+          <Logo className="size-8 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="leading-tight font-bold break-words">{brand.platform_name}</p>
             <p className="truncate text-xs text-muted-foreground lg:hidden">{me.name}</p>
           </div>
+          {bell}
           <ThemeSwitch />
           {me.role === "admin" && (
             <Button asChild variant="outline" size="icon" className="lg:hidden"><Link href="/account/password" aria-label="Password"><KeyIcon /></Link></Button>

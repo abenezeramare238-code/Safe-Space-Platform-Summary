@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
@@ -71,6 +71,10 @@ class OwnReportIn(BaseModel):
     owner_key: OwnerKey
 
 
+class OwnReportLink(OwnReportIn):
+    pin: Pin
+
+
 class OwnReportEdit(OwnReportIn, ReportText):
     pass
 
@@ -81,7 +85,7 @@ class OwnReport(LookupOut):
     address: str | None
     phone: str | None
     contact_note: str | None
-    # Only until a caseworker accepts it.
+    # Until the case is referred or closed.
     can_edit: bool
 
 
@@ -237,6 +241,9 @@ class PartnerSummary(BaseModel):
     my_open: int
     unassigned: int
     organization_open: int
+    alarm_sound: str
+    # Set when the sound is the admin's own file
+    alarm_version: uuid.UUID | None = None
 
 
 class StatusIn(BaseModel):
@@ -315,6 +322,9 @@ class PublicSettings(Out):
     voice_enabled: bool
 
 
+AlarmSound = Literal["siren", "beeps", "rising", "horn", "bell", "custom"]
+
+
 class SettingsIn(BaseModel):
     platform_name: Text_(60)
     tagline: Text_(160)
@@ -324,11 +334,17 @@ class SettingsIn(BaseModel):
     voice_enabled: bool
     waiting_hours: int = Field(ge=1, le=720)
     invite_days: Literal[1, 7, 15] | None
+    alarm_sound: AlarmSound = "siren"
+
+
+class AlarmAudioOut(BaseModel):
+    name: str
 
 
 class SettingsOut(SettingsIn, Out):
     email_ready: bool = False
     advisor_ready: bool = False
+    alarm_audio_name: str | None = None
 
 
 class ContactIn(BaseModel):
@@ -411,3 +427,47 @@ class AnalyticsOut(BaseModel):
     emergencies_answered_in_5_minutes_percent: float | None
     median_first_action_hours: float | None
     closed_or_referred_percent: float | None
+    # For the two graphs: counts only, over the chosen period and for all open work.
+    timeline: list["TimeCount"] = Field(default_factory=list)
+    caseworkers: list["WorkerCount"] = Field(default_factory=list)
+
+
+class TimeCount(BaseModel):
+    start: date
+    written: int
+    emergencies: int
+
+
+class WorkerCount(BaseModel):
+    name: str
+    open: int
+    finished: int
+
+
+class AnnouncementIn(BaseModel):
+    title: Text_(120)
+    text: Text_(2000)
+    # Leave out to reach every active caseworker.
+    to: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=500)
+
+
+class Reader(BaseModel):
+    name: str
+    read_at: datetime | None
+
+
+class SentAnnouncement(BaseModel):
+    id: uuid.UUID
+    title: str
+    text: str
+    to_all: bool
+    created_at: datetime
+    readers: list[Reader]
+
+
+class MyAnnouncement(BaseModel):
+    id: uuid.UUID
+    title: str
+    text: str
+    created_at: datetime
+    read_at: datetime | None

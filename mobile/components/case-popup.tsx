@@ -7,20 +7,22 @@ import { PHONE } from '@/components/report-form';
 import { Body, Button, Card, Field, Note, Problem, Working } from '@/components/ui';
 import { api, ApiError, type CaseStatus, type OwnReport, type ReportText } from '@/lib/api';
 import { useApp, type SavedCase } from '@/lib/app-state';
+import { newOwnerKey } from '@/lib/owner-key';
 import * as store from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
-type Action = 'view' | 'edit' | 'delete';
+type Action = 'view' | 'delete';
 type Step = 'menu' | 'pin' | 'loading' | 'open';
 type Found = CaseStatus & Partial<OwnReport>;
 const FIELDS = ['details', 'name', 'address', 'phone', 'contact_note'] as const;
 type Values = Record<(typeof FIELDS)[number], string>;
 
-/** Three dots on a saved case: view, edit or delete. Each one asks for the app's PIN first. */
-export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: () => void; onSms: () => void }) {
-  const { t, removeCase } = useApp();
+/** A saved case. Pressing it opens the report; the three dots offer view and delete. Each one asks for the app's PIN first. */
+export function CasePopup({ item, menu, onClose, onSms }: { item: SavedCase; menu: boolean; onClose: () => void; onSms: () => void }) {
+  const { t, keepKey, removeCase } = useApp();
   const { color } = useTheme();
-  const [step, setStep] = useState<Step>('menu');
+  const [step, setStep] = useState<Step>(menu ? 'menu' : 'pin');
+  const [key, setKey] = useState(item.key);
   const [action, setAction] = useState<Action>('view');
   const [problem, setProblem] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -34,17 +36,30 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
   const choose = (next: Action) => { setAction(next); setProblem(null); setStep('pin'); };
   const startEditing = (report: Found) => {
     setSaved(false); setChecked(false); setProblem(null);
-    setValues(Object.fromEntries(FIELDS.map((key) => [key, report[key] ?? ''])) as Values);
+    setValues(Object.fromEntries(FIELDS.map((name) => [name, report[name] ?? ''])) as Values);
   };
+
+  async function load(pin: string): Promise<Found> {
+    if (key) return api.openMine(item.code, key);
+    // An older report or an alert has no key yet. The PIN it was sent with gives it one.
+    const mine = newOwnerKey();
+    try {
+      const report = await api.linkMine(item.code, mine, pin);
+      keepKey(item.code, mine);
+      setKey(mine);
+      return report;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) return api.lookup(item.code, pin); // another phone holds its key
+      throw e;
+    }
+  }
 
   async function onPin(pin: string) {
     if (!(await store.checkPin(pin))) return setProblem(t.pinWrong);
     setProblem(null); setOffline(false); setStep('loading');
     try {
-      // Without a key (an alert, or a report from an older version) only the status can be shown.
-      const report: Found = item.key ? await api.openMine(item.code, item.key) : await api.lookup(item.code, pin);
+      const report = await load(pin);
       setFound(report);
-      if (action === 'edit' && report.can_edit) startEditing(report);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       setOffline(status === 0);
@@ -53,9 +68,9 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
     setStep('open');
   }
 
-  const missing = (key: keyof Values) => checked && !values![key].trim();
+  const missing = (name: keyof Values) => checked && !values![name].trim();
   async function onSave() {
-    if (!values || !item.key) return;
+    if (!values || !key) return;
     setChecked(true);
     if (!values.details.trim() || !values.address.trim() || !PHONE.test(values.phone.trim())) return;
     setBusy(true); setProblem(null); setOffline(false);
@@ -64,12 +79,16 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
       phone: values.phone.trim(), contact_note: values.contact_note.trim() || null,
     };
     try {
-      setFound(await api.editMine(item.code, item.key, text));
+      setFound(await api.editMine(item.code, key, text));
       setValues(null); setSaved(true);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       if (status === 0) setOffline(true);
-      else if (status === 409) { setValues(null); setFound((old) => old && { ...old, status: 'Accepted', can_edit: false }); }
+      else if (status === 409) { // referred or closed while she was writing
+        setValues(null);
+        setFound((old) => old && { ...old, can_edit: false });
+        api.openMine(item.code, key).then(setFound, () => undefined);
+      }
       else setProblem(status === 422 ? t.badPhone : status === 429 ? t.tooMany : t.saveFailed);
     }
     setBusy(false);
@@ -83,7 +102,7 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
     </Card>
   );
   const report = found && (found.details
-    ? FIELDS.filter((key) => found[key]).map((key) => <View key={key}><Note>{labels[key]}</Note><Body>{found[key]}</Body></View>)
+    ? FIELDS.map((name) => <View key={name}><Note>{labels[name]}</Note><Body>{found[name] || t.notGiven}</Body></View>)
     : <Note>{t.statusOnly}</Note>);
 
   return (
@@ -92,7 +111,6 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
         <>
           <Note>{new Date(item.at).toLocaleDateString()}</Note>
           <Button kind="soft" icon="eye-outline" label={t.view} onPress={() => choose('view')} />
-          <Button kind="soft" icon="pencil-outline" label={t.edit} onPress={() => choose('edit')} />
           <Button kind="soft" icon="delete-outline" label={t.delete} onPress={() => choose('delete')} />
         </>
       )}
@@ -104,12 +122,12 @@ export function CasePopup({ item, onClose, onSms }: { item: SavedCase; onClose: 
           {values ? (
             <>
               <Note>{t.editNote}</Note>
-              {FIELDS.map((key) => (
-                <Field key={key} label={labels[key]} value={values[key]} onChangeText={(text) => setValues({ ...values, [key]: text })}
-                  multiline={key === 'details'} keyboardType={key === 'phone' ? 'phone-pad' : 'default'}
-                  maxLength={{ details: 8000, name: 160, address: 400, phone: 30, contact_note: 500 }[key]}
-                  error={key === 'phone' ? (checked && !PHONE.test(values.phone.trim()) ? t.badPhone : undefined)
-                    : (key === 'details' || key === 'address') && missing(key) ? t.required : undefined} />
+              {FIELDS.map((name) => (
+                <Field key={name} label={labels[name]} value={values[name]} onChangeText={(text) => setValues({ ...values, [name]: text })}
+                  multiline={name === 'details'} keyboardType={name === 'phone' ? 'phone-pad' : 'default'}
+                  maxLength={{ details: 8000, name: 160, address: 400, phone: 30, contact_note: 500 }[name]}
+                  error={name === 'phone' ? (checked && !PHONE.test(values.phone.trim()) ? t.badPhone : undefined)
+                    : (name === 'details' || name === 'address') && missing(name) ? t.required : undefined} />
               ))}
             </>
           ) : <>{status}{report}</>}

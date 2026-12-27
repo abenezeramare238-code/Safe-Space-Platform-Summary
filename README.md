@@ -76,6 +76,28 @@ To send real email, fill in the `SMTP_` values in `.env` and run `docker compose
 
 A link points to the first address in `DASHBOARD_ORIGINS`. While that is `http://localhost:3000` it opens **only on the computer running Docker**. To invite someone on the same Wi-Fi, set it to `http://YOUR-IP:3000,http://localhost:3000` and restart.
 
+### Announcements
+
+Under **Announcements** the admin writes to all caseworkers or only to chosen ones. The message opens on their screen at once, or at the next sign-in, and stays under the bell. The admin sees who has read it. It never covers an emergency alarm: it waits until the alarm is answered. "All" means the caseworkers who are active at that moment. Never write about a person who reported.
+
+### Alarm sound
+
+Under **Settings**, System, the admin chooses one of five alarm sounds and can listen to it. Open dashboards take it at once. All five loop until someone answers, and none can be switched to silent.
+
+**Upload audio** takes a file from the admin's own computer: MP3 or WAV, up to 3 MB. Choose the file, listen, then press **Save settings**. The file is kept in the database, so every caseworker's dashboard gets it. A new file replaces the old one. The first 30 seconds repeat, and the volume is made equal to the built-in sounds. A file that cannot be played or is almost silent is refused. If a dashboard cannot load the file, the built-in siren rings instead. Never upload a recording of a person who reported.
+
+### Logo
+
+A woman standing safely in an open doorway: shelter, and always free to come and go. It is on the staff sign-in page, in the sidebar, and at the top of the app's private home page, behind the PIN. The files are in `brand/`. Do not put it on the phone's Home screen, the calculator or the browser tab: it would give away the disguise.
+
+### History
+
+Caseworkers confirm before they close a case. A closed case leaves **Cases** and appears under **History**, for the caseworker and for the whole organization. Changing its status there reopens it.
+
+### Graphs and PDF
+
+The admin's Overview has two graphs, reports received and cases per caseworker, and a **Download PDF** button. Both follow the chosen period and hold counts only. Days are counted in Hawassa time; 90 days are shown as weeks.
+
 ### Turn off or delete a caseworker
 
 Under **Caseworkers**, both end the person's sign-in at once and send their open cases to the unassigned queue.
@@ -137,7 +159,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 1. First launch: language, privacy, PIN, name and icon, location. Then type the PIN on the calculator and press `=`.
 2. Type a wrong PIN and press `=`. It is only a sum.
 3. Sign in to the dashboard as both caseworkers in two browsers, then press Emergency on the phone. Both sound the alarm until one responds.
-4. Press Tutorial and Help on the home page. Tutorial needs a video link in the dashboard's Settings.
+4. Press Tutorial and Help on the home page. A video link from the dashboard's Settings appears in the app under Settings, Support and contact.
 5. Ask the advisor something unrelated, such as a recipe. It declines.
 6. Turn off Wi-Fi and mobile data and press Emergency. The SMS goes by itself (installed app, if allowed) or the messages app opens with the number and place filled in.
 7. Leave the app in English and speak Amharic to the advisor. It writes Amharic and answers in Amharic.
@@ -147,7 +169,7 @@ In the installed app, set-up asks once whether the emergency SMS may go by itsel
 ## 3. Tests
 
 ```bash
-docker compose exec backend python -m pytest -p no:cacheprovider   # 94 tests, uses its own temporary database
+docker compose exec backend python -m pytest -p no:cacheprovider   # 104 tests, uses its own temporary database
 cd mobile && npm test                                              # calculator, PIN, SMS, language and chat logic (Node 22.18+)
 cd mobile && npm run typecheck
 cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
@@ -158,9 +180,9 @@ cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 - Calm slate-teal and seafoam, light and dark. **Crimson is only for emergencies**, so errors and delete buttons use other colours.
 - The calculator is plain grey and follows the phone's own light or dark setting, so it gives no hint of the app behind it.
 - Mobile: colours in `lib/theme.tsx`, shared parts in `components/ui.tsx`, menu in `components/nav-bar.tsx`, practice tour in `components/tutorial.tsx`.
-- Dashboard lists are cut into pages: 12 cases, 8 questions, 8 knowledge base entries and 5 Sidama texts. Coming back from a case returns to the same page of the list. The case list holds the newest 500 cases, open ones first.
+- Dashboard lists are cut into pages: 12 cases, 10 questions, 10 knowledge base entries and 10 Sidama texts. Coming back from a case returns to the same page of the list. Cases and History each hold the newest 500.
 - Dashboard: Profile and Password open inside the dashboard, so emergency alerts keep arriving there. Only a new caseworker sees them as separate pages, before the first case opens.
-- Dashboard: white cards on pale mint, with green as the main colour. The number icons use blue, purple and orange too, and red still means an emergency only.
+- Dashboard: white cards on pale mint, with green as the main colour. Icons are plain Phosphor icons in one green, and red still means an emergency only.
 - Dashboard: colours, menu and phone layout in `app/globals.css`, page frame in `components/shell.tsx`.
 
 ## How it works
@@ -174,6 +196,8 @@ cd dashboard && npm ci && npm run typecheck && npm run lint && npm run build
 **Assignment.** A report goes to the active caseworker who was assigned longest ago. A database lock keeps this fair when reports arrive together. With no active caseworker it waits in the Unassigned queue. Turning an account off sends its open cases back there.
 
 **Emergency.** All active caseworkers get the place, time and code, nothing else. The first to press "I am responding" takes the case, and the alarm stops for everyone. Coworkers can still open it. Open alarms live in the database. The dashboard uses a WebSocket and also polls, so an alarm still arrives if the live connection drops.
+
+**PDF font.** Amharic names in the PDF use Noto Sans Ethiopic (`backend/app/data/fonts`, SIL Open Font License, included).
 
 **Map.** A case with a location shows Google's own map page in a frame, so no key is needed. Opening such a case sends the coordinates to Google, without the case code or who asks. Google does not document this kind of link and could stop it; the coordinates and the "Open in Google Maps" button stay either way. To send nothing to Google, remove `<LocationMap>` in `dashboard/app/(staff)/cases/[id]/page.tsx`.
 
@@ -201,16 +225,19 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 
 **Spoken language.** Addis AI does not detect a language; it must be told one. So the backend has each recording written down as Amharic, Sidama and English together, then asks the chat model which one makes sense. She sees the result with the other two one tap away, because this can be wrong. The answer, reading aloud and report then use that language, whatever language the buttons are in. Each recording costs three transcriptions and one short chat. Typed text is recognised on the phone: Ethiopic letters are Amharic, common English words are English, anything else is the app's language.
 
+**Voice in the report.** The report form has a small microphone. It uses the same path as the advisor: Addis AI writes the words down, she checks them, and the recording is deleted. Her words are added to what is already in the box.
+
 **Sidama texts.** The app has Amharic and English built in. Sidama comes from the server and is kept on the phone. A missing text, or one in which the machine changed a number, stays Amharic. After you change `mobile/lib/strings.ts`, run `npm run texts` in `mobile/` so the server knows the new texts.
 
 ### Choices made where the brief was open
 
 - **Expo SDK 54**, because it is the last SDK with `expo-av` and the one App Store Expo Go supports. `expo-av` is deprecated; move to `expo-audio` when you upgrade.
-- **Her own report.** The phone that sent a report keeps a random key for it in its encrypted storage. With that key, after the app's PIN, she can read the report, and change it until a caseworker accepts it. The server stores only a hash of the key. A case code and PIN alone still show only the status. Every change keeps the earlier words, encrypted, in the history the caseworker sees. Deleting a case in the app removes it from the phone only.
+- **Her own report.** The phone that sent a report keeps a random key for it in its encrypted storage. With that key, after the app's PIN, she can read the report, and change it until the case is Referred or Closed. Its caseworker gets a message about each change. The server stores only a hash of the key. A report sent by an older version has no key: the first time she opens it, its code and the PIN it was sent with give it one. Once a report has a key, a code and PIN show only the status. Every change keeps the earlier words, encrypted, in the history the caseworker sees. Deleting a case in the app removes it from the phone only.
 - **Case codes** are `HW-` plus four letters or digits, not only digits: about 920,000 codes instead of 10,000. Five wrong PINs lock a case's lookup for 15 minutes.
 - **Case PIN** is the app PIN she has when she sends the report. Changing the app PIN does not change older cases; the app says so.
-- **Name and icon** are a fixed list: six names and six icons. Android cannot rename an app freely while it runs, only switch between built-in entries. All of them fit a calculator, because an icon called Weather that opens a calculator would raise questions. Edit `mobile/looks.json` to change the list, then rebuild. On iPhone only the name inside the calculator changes.
+- **Name and icon** are a fixed list of nine kinds: calculator, camera, scanner, game, music, weather, notes, flashlight and clock. Each kind has its own names and icons. Android cannot rename an app freely while it runs, only switch between built-in entries. The app always opens as a calculator, so someone who opens "Camera" sees a calculator and may ask why. The app tells her this and says that a calculator name is the safest. To change the list, edit `mobile/looks.json`, add the two pictures in `mobile/assets/looks`, list them in `mobile/lib/look-pictures.ts`, and build the app again. On iPhone the Home screen name and icon do not change.
 - **Her name is optional** in a report. Address and phone are still needed, so that a caseworker can reach her. The dashboard shows "Not given".
+- **Changed Sidama texts:** an update of the server removes the Sidama of app texts whose Amharic changed, and Addis AI translates them again. Sidama Help answers are not touched, so check the ones about writing a report under Questions.
 - **Extra columns** beyond the brief support emergency acknowledgement, location accuracy, safe retries, lookup locks, sign-out and "how is it safe to contact you".
 - **Case codes are also saved inside the app**, encrypted, so she need not write them down.
 - **Easy PINs** such as 123456 are refused, since anyone may type them on a calculator.
@@ -263,11 +290,11 @@ Addis AI documents only Amharic and Afaan Oromo as chat languages. Its official 
 Checked on 26 December 2026, on Linux.
 
 **Run and passed**
-- All 94 backend tests on a real PostgreSQL 16, including the ones the brief lists.
+- All 104 backend tests on a real PostgreSQL 16, including the ones the brief lists.
 - Database migration, demo data, dashboard type check, lint and production build.
-- The dashboard in Chromium against the live API: the Sidama page, a report without a name, a report she changed in the app, both overviews, deleting a caseworker, light and dark, computer and phone width, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
+- The dashboard in Chromium against the live API: the Sidama page, a report without a name, a report she changed in the app, both overviews, the graphs, the PDF, announcements to one and to all, closing and reopening a case, every alarm sound, an uploaded alarm sound and the siren when it cannot be loaded, deleting a caseworker, light and dark, computer and phone width, sign-in, forced password change, live alerts, alarm for every caseworker, responding, inviting, accepting, filling in a profile, settings and contacts.
 - The database update, on data made by the first version.
-- The generated Android project: 36 name and icon entries, exactly one switched on.
+- The generated Android project: 68 name and icon entries, exactly one switched on.
 - Mobile logic tests, type check, and Android and iOS JavaScript bundles.
 - The Android project contains the SMS permission and the automatic SMS module. The choices around it (sent, not sent, turned off) ran in Chromium with a stand-in for the phone.
 - Survivor screens in Chromium against the live API, light and dark, in Amharic and English. A real browser recording was sent and turned into text, and a reply really played and stopped on Exit. Stand-ins replaced Addis AI, SecureStore, files, SMS and screenshot blocking.

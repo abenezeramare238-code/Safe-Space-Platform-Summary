@@ -9,27 +9,36 @@ import { cn } from "@/lib/utils";
 
 export interface Notice { text: string; href: string; emergency?: boolean }
 
-/** The bell lists what needs attention now. The circle opens the account menu. */
-export function TopActions({ notices }: { notices: Notice[] }) {
+/** The bell lists what needs attention now. */
+export function Bell({ notices, children, count = 0 }: { notices: Notice[]; children?: React.ReactNode; count?: number }) {
+  const total = notices.length + count;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" className="relative rounded-full" aria-label={total ? `Notifications: ${total}` : "Notifications: nothing new"}>
+          <BellIcon className="size-6" />
+          {total > 0 && (
+            <span className={cn("absolute top-1.5 right-1.5 size-2.5 rounded-full ring-2 ring-[var(--sky-1)]", notices.some((n) => n.emergency) ? "bg-destructive" : "bg-primary")} />
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-[70svh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto" collisionPadding={12}>
+        {notices.map((n) => <DropdownMenuItem key={n.text} asChild><Link href={n.href}>{n.text}</Link></DropdownMenuItem>)}
+        {!notices.length && !children && <p className="px-3 py-3 text-muted-foreground">Nothing needs attention now.</p>}
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The circle opens the account menu. Caseworkers have their bell beside the menu, on every page. */
+export function TopActions({ notices }: { notices?: Notice[] }) {
   const { me, signOut } = useSession();
   if (!me) return null;
   const initials = me.name.split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
   return (
     <div className="flex items-center gap-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative rounded-full" aria-label={notices.length ? `${notices.length} things need attention` : "Nothing needs attention"}>
-            <BellIcon className="size-6" />
-            {notices.length > 0 && (
-              <span className={cn("absolute top-2 right-2 size-2.5 rounded-full ring-2 ring-[var(--sky-1)]", notices.some((n) => n.emergency) ? "bg-destructive" : "bg-primary")} />
-            )}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-72">
-          {notices.map((n) => <DropdownMenuItem key={n.text} asChild><Link href={n.href}>{n.text}</Link></DropdownMenuItem>)}
-          {!notices.length && <p className="px-3 py-3 text-muted-foreground">Nothing needs attention now.</p>}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {notices && <Bell notices={notices} />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="rounded-full px-1.5 max-lg:hidden has-[>svg]:px-1.5" aria-label="Your account">

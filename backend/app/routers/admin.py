@@ -1,26 +1,27 @@
 """Admin endpoints. Reports are only ever counted here; no query selects a survivor field."""
 
+import asyncio
 import uuid
 from datetime import timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import delete, func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from sqlalchemy import Date, cast, delete, func, or_, select, text
 
 from ..config import get_settings
 from ..deps import Admin, Db, admin_only, limiter
 from ..models import (
-    STATUSES, CaseHistory, Contact, Faq, Invitation, KnowledgeBaseEntry, Organization, Report, StaffUser,
-    UiText,
+    STATUSES, AlarmAudio, Announcement, AnnouncementRecipient, CaseHistory, Contact, Faq, Invitation, KnowledgeBaseEntry, Organization, Report,
+    StaffUser, UiText,
 )
 from ..realtime import hub
 from ..schemas import (
-    AiCheck, AnalyticsOut, ContactIn, ContactOut, FaqIn, FaqOut, InvitationCreated, InvitationOut, InviteIn,
-    KnowledgeImport, KnowledgeIn, KnowledgeOut, PartnerOut, PartnerUpdate, SettingsIn, SettingsOut,
-    TextIn, TextRow, TextsOut,
+    AiCheck, AlarmAudioOut, AnalyticsOut, AnnouncementIn, ContactIn, ContactOut, FaqIn, FaqOut, InvitationCreated, InvitationOut, InviteIn,
+    KnowledgeImport, KnowledgeIn, KnowledgeOut, PartnerOut, PartnerUpdate, Reader, SentAnnouncement, SettingsIn, SettingsOut,
+    TextIn, TextRow, TextsOut, TimeCount, WorkerCount,
 )
 from ..security import hash_password, utcnow
-from ..services import cases, invitations, translations
+from ..services import alarm, cases, invitations, pdf, translations
 from ..services import settings as system_settings
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_only)])
@@ -87,7 +88,28 @@ async def analytics(db: Db, days: Literal["7", "30", "90"] = "30") -> AnalyticsO
         select(_median(func.extract("epoch", first.c.at - Report.created_at)))
         .join(first, first.c.report_id == Report.id)
         .where(Report.is_emergency.is_(False), Report.created_at >= since))
+    # Days as people in Hawassa count them. Thirteen weeks are easier to read than ninety days.
+    unit, step, count = ("week", 7, 13) if days == "90" else ("day", 1, int(days))
+    local = func.timezone(text("interval '3 hours'"), Report.created_at)
+    today = (now + pdf.HAWASSA).date()
+    last = today - timedelta(days=today.weekday()) if unit == "week" else today
+    starts = [last - timedelta(days=step * i) for i in reversed(range(count))]
+    bucket = cast(func.date_trunc(text(f"'{unit}'"), local), Date).label("bucket")
+    counted = {row[0]: (row[1], row[2]) for row in await db.execute(
+        select(bucket, func.count().filter(Report.is_emergency.is_(False)), func.count().filter(Report.is_emergency))
+        .where(Report.created_at >= now - timedelta(days=step * (count + 1))).group_by(text("bucket")))}
+
+    per_worker = await db.execute(
+        select(StaffUser.name,
+               func.count(Report.id).filter(Report.status.not_in(cases.FINISHED)).label("open"),
+               func.count(Report.id).filter(Report.status.in_(cases.FINISHED)))
+        .outerjoin(Report, Report.assigned_to == StaffUser.id)
+        .where(StaffUser.role == "partner", StaffUser.is_active, StaffUser.profile_completed)
+        .group_by(StaffUser.id).order_by(text("open DESC"), StaffUser.name))
     return AnalyticsOut(
+        timeline=[TimeCount(start=s, written=counted.get(s, (0, 0))[0], emergencies=counted.get(s, (0, 0))[1])
+                  for s in starts],
+        caseworkers=[WorkerCount(name=name, open=open_, finished=finished) for name, open_, finished in per_worker],
         total=totals[0], by_status=by_status, unassigned=totals[1], waiting_too_long=totals[2],
         created_last_7_days=totals[3], created_last_30_days=totals[4], active_caseworkers=workers,
         emergencies_total=totals[5], emergencies_unacknowledged=totals[6],
@@ -98,9 +120,69 @@ async def analytics(db: Db, days: Literal["7", "30", "90"] = "30") -> AnalyticsO
     )
 
 
+@router.get("/analytics/report.pdf")
+@limiter.limit("20/minute")
+async def analytics_pdf(request: Request, db: Db, days: Literal["7", "30", "90"] = "30") -> Response:
+    """The Overview as a document. It holds counts only, like the page itself."""
+    data = await analytics(db, days)
+    name = (await system_settings.load(db)).platform_name
+    content = await asyncio.to_thread(pdf.overview, data, name, int(days), utcnow())
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="overview-{utcnow():%Y-%m-%d}.pdf"'})
+
+
+# ---- announcements ------------------------------------------------------
+def _reachable() -> Any:
+    return select(StaffUser).where(
+        StaffUser.role == "partner", StaffUser.is_active, StaffUser.deleted_at.is_(None))
+
+
+@router.get("/announcements")
+async def list_announcements(db: Db) -> list[SentAnnouncement]:
+    sent = list(await db.scalars(select(Announcement).order_by(Announcement.created_at.desc()).limit(200)))
+    readers: dict[uuid.UUID, list[Reader]] = {a.id: [] for a in sent}
+    for announcement_id, name, read_at in await db.execute(
+            select(AnnouncementRecipient.announcement_id, StaffUser.name, AnnouncementRecipient.read_at)
+            .join(StaffUser, StaffUser.id == AnnouncementRecipient.user_id)
+            .where(AnnouncementRecipient.announcement_id.in_(readers)).order_by(StaffUser.name)):
+        readers[announcement_id].append(Reader(name=name, read_at=read_at))
+    return [SentAnnouncement(id=a.id, title=a.title, text=a.text, to_all=a.to_all, created_at=a.created_at,
+                             readers=readers[a.id]) for a in sent]
+
+
+@router.post("/announcements", status_code=201)
+@limiter.limit("30/minute")
+async def announce(request: Request, body: AnnouncementIn, db: Db) -> dict[str, int]:
+    query = _reachable()
+    if body.to is not None:
+        query = query.where(StaffUser.id.in_(body.to))
+    users = [u.id for u in await db.scalars(query)]
+    if body.to is not None and len(users) != len(set(body.to)):
+        raise HTTPException(409, "not_a_coworker")
+    if not users:
+        raise HTTPException(409, "nobody_to_reach")
+    announcement = Announcement(title=body.title, text=body.text, to_all=body.to is None)
+    db.add(announcement)
+    await db.flush()
+    db.add_all(AnnouncementRecipient(announcement_id=announcement.id, user_id=u) for u in users)
+    await db.commit()
+    for user_id in users:
+        await hub.to_user(user_id, {"type": "announcement"})
+    return {"sent_to": len(users)}
+
+
+@router.delete("/announcements/{announcement_id}", status_code=204)
+async def delete_announcement(announcement_id: uuid.UUID, db: Db) -> None:
+    await db.delete(await _get(db, Announcement, announcement_id))
+    await db.commit()
+    await hub.to_all({"type": "announcement"})
+
+
 # ---- settings -----------------------------------------------------------
-def _settings_out(row: Any) -> SettingsOut:
+async def _settings_out(db: Db, row: Any) -> SettingsOut:
     out = SettingsOut.model_validate(row)
+    audio = await alarm.info(db)
+    out.alarm_audio_name = audio.name if audio else None
     out.email_ready = get_settings().email_ready
     out.advisor_ready = bool(get_settings().addis_api_key)
     return out
@@ -108,15 +190,37 @@ def _settings_out(row: Any) -> SettingsOut:
 
 @router.get("/settings")
 async def read_settings(db: Db) -> SettingsOut:
-    return _settings_out(await system_settings.load(db))
+    return await _settings_out(db, await system_settings.load(db))
 
 
 @router.put("/settings")
 async def change_settings(body: SettingsIn, db: Db) -> SettingsOut:
     row = await system_settings.load(db)
+    if body.alarm_sound == "custom" and await alarm.info(db) is None:
+        raise HTTPException(409, "upload_an_alarm_first")
     _apply(row, body)
     await db.commit()
-    return _settings_out(row)
+    # Open dashboards take the new alarm sound now, not at the next look.
+    await hub.to_all({"type": "refresh"})
+    return await _settings_out(db, row)
+
+
+@router.put("/settings/alarm-audio")
+@limiter.limit("20/minute")
+async def upload_alarm(request: Request, db: Db, name: Annotated[str, Query(max_length=300)] = "") -> AlarmAudioOut:
+    """The raw file in the body. The dashboard has already checked that a browser can play it."""
+    data = await alarm.read_body(request)
+    row = await alarm.info(db) or AlarmAudio(id=1)
+    row.name, row.data, row.version = name.strip()[:120] or "Audio file", data, uuid.uuid4()
+    db.add(row)
+    await db.commit()
+    await hub.to_all({"type": "refresh"})
+    return AlarmAudioOut(name=row.name)
+
+
+@router.get("/settings/alarm-audio")
+async def listen_to_alarm(db: Db) -> Response:
+    return await alarm.download(db)
 
 
 @router.post("/settings/test-ai")

@@ -11,7 +11,7 @@ export default function PasswordPage() {
   return (
     <>
       <PageTitle icon={KeyIcon} title="Password" description="After a change you are signed out on your other devices." />
-      <Card><CardContent>{me && <PasswordForm me={me} />}</CardContent></Card>
+      <Card className="mx-auto w-full max-w-lg py-7 lg:mt-6"><CardContent className="sm:px-7">{me && <PasswordForm me={me} />}</CardContent></Card>
     </>
   );
 }

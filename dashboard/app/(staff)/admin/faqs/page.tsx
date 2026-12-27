@@ -7,7 +7,7 @@ import { LANGUAGE_NAMES, type Faq } from "@/lib/types";
 
 export default function Faqs() {
   return (
-    <ResourcePage<Faq> pageSize={8} icon={QuestionIcon}
+    <ResourcePage<Faq> pageSize={10} icon={QuestionIcon}
       path="/admin/faqs" title="Questions" noun="Question" empty="No questions yet."
       description="Shown on the app’s Help page and in the advisor, with your exact answer."
       fields={[

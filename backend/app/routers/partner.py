@@ -4,18 +4,18 @@ import uuid
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
 from ..deps import Db, Partner
-from ..models import CaseHistory, Report, StaffUser
+from ..models import Announcement, AnnouncementRecipient, CaseHistory, Report, StaffUser
 from ..realtime import hub
 from ..schemas import (
-    CaseDetail, CaseRow, Coworker, EmergencyOut, EscalateIn, HistoryRow, PartnerSummary, Status, StatusIn,
+    CaseDetail, CaseRow, Coworker, EmergencyOut, EscalateIn, HistoryRow, MyAnnouncement, PartnerSummary, Status, StatusIn,
 )
 from ..security import decrypt, utcnow
-from ..services import cases
+from ..services import alarm, cases
 from ..services import settings as system_settings
 
 router = APIRouter(prefix="/partner", tags=["partner"])
@@ -61,23 +61,54 @@ async def summary(user: Partner, db: Db) -> PartnerSummary:
         func.count().filter(Report.assigned_to.is_(None), open_),
         func.count().filter(open_),
     ).where(Report.organization_id == user.organization_id))).one()
-    return PartnerSummary(my_new=row[0], my_open=row[1], unassigned=row[2], organization_open=row[3])
+    sound = (await system_settings.load(db)).alarm_sound
+    audio = await alarm.info(db) if sound == "custom" else None
+    return PartnerSummary(my_new=row[0], my_open=row[1], unassigned=row[2], organization_open=row[3],
+                          alarm_sound=sound, alarm_version=audio.version if audio else None)
+
+
+@router.get("/alarm-audio")
+async def alarm_audio(user: Partner, db: Db) -> Response:
+    return await alarm.download(db)
+
+
+@router.get("/announcements")
+async def my_announcements(user: Partner, db: Db) -> list[MyAnnouncement]:
+    rows = await db.execute(
+        select(Announcement, AnnouncementRecipient.read_at)
+        .join(AnnouncementRecipient, AnnouncementRecipient.announcement_id == Announcement.id)
+        .where(AnnouncementRecipient.user_id == user.id)
+        .order_by(Announcement.created_at.desc()).limit(50))
+    return [MyAnnouncement(id=a.id, title=a.title, text=a.text, created_at=a.created_at, read_at=read_at)
+            for a, read_at in rows]
+
+
+@router.post("/announcements/{announcement_id}/read", status_code=204)
+async def read_announcement(announcement_id: uuid.UUID, user: Partner, db: Db) -> None:
+    mine = await db.get(AnnouncementRecipient, (announcement_id, user.id))
+    if mine is None:
+        raise HTTPException(404, "not_found")
+    if mine.read_at is None:
+        mine.read_at = utcnow()
+        await db.commit()
 
 
 @router.get("/cases")
 async def list_cases(
     user: Partner, db: Db, view: Literal["mine", "unassigned", "all"] = "mine",
-    status: Status | None = None,
+    status: Status | None = None, closed: bool = False,
 ) -> list[CaseRow]:
+    """Work in progress, or with `closed` the finished cases for the History page."""
     query = (
         select(Report, Assignee.name).outerjoin(Assignee, Assignee.id == Report.assigned_to)
-        .where(Report.organization_id == user.organization_id)
-        .order_by((Report.status == "Closed"), Report.created_at.desc()).limit(500)
+        .where(Report.organization_id == user.organization_id,
+               Report.status == "Closed" if closed else Report.status != "Closed")
+        .order_by((Report.updated_at if closed else Report.created_at).desc()).limit(500)
     )
     if view == "mine":
         query = query.where(Report.assigned_to == user.id)
     elif view == "unassigned":
-        query = query.where(Report.assigned_to.is_(None), Report.status != "Closed")
+        query = query.where(Report.assigned_to.is_(None))
     if status:
         query = query.where(Report.status == status)
     hours = (await system_settings.load(db)).waiting_hours
@@ -122,6 +153,7 @@ async def set_status(case_id: uuid.UUID, body: StatusIn, user: Partner, db: Db) 
     report.status = body.status
     await db.commit()
     await db.refresh(report)
+    await hub.to_all({"type": "refresh"})
     return await _detail(db, report)
 
 

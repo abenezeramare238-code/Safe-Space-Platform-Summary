@@ -1,13 +1,22 @@
 import { requireOptionalNativeModule } from 'expo';
 import looks from '../looks.json';
+import type { Language } from './api';
 
 /** The name and icon she chose for the app. The list itself is in looks.json. */
 export interface Look { name: string; icon: string }
 
-export const NAMES = looks.names;
-export const ICONS = looks.icons;
-export const DEFAULT_LOOK: Look = { name: NAMES[0].id, icon: ICONS[0].id };
-export const labelOf = (look: Look) => (NAMES.find((n) => n.id === look.name) ?? NAMES[0]).label;
+/** Each kind has its own names and icons, so that a camera never carries a calculator icon. */
+export const KINDS = looks.kinds;
+export type Kind = (typeof KINDS)[number];
+export const kindOf = (look: Look): Kind => KINDS.find((k) => k.names.some((n) => n.id === look.name)) ?? KINDS[0];
+export const lookFor = (kind: Kind, language: Language): Look => ({ name: nameIn(kind, language).id, icon: kind.icons[0].id });
+/** Amharic names come last in each list. */
+export const nameIn = (kind: Kind, language: Language) => (language === 'am' ? kind.names.at(-1)! : kind.names[0]);
+export const DEFAULT_LOOK: Look = { name: KINDS[0].names[0].id, icon: KINDS[0].icons[0].id };
+
+/** Shown above the display. It is always a calculator's name: "Camera" there would look strange. */
+export const calculatorName = (look: Look) =>
+  (KINDS[0].names.find((n) => n.id === look.name) ?? KINDS[0].names[0]).label;
 
 const native = requireOptionalNativeModule<{ setLook: (id: string) => Promise<void> }>('Disguise');
 

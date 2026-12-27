@@ -96,6 +96,8 @@ async def create_emergency(db: AsyncSession, report: Report) -> tuple[Report, bo
     return report, True
 
 
+# From here on another service or nobody works on the case, so she can no longer change the report.
+FINISHED = ("Referred", "Closed")
 EDITABLE = {"details": "What happened", "name": "Name", "address": "Address", "phone": "Phone",
             "contact_note": "Safe contact"}
 

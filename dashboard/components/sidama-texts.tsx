@@ -67,7 +67,7 @@ export function SidamaTexts() {
 
   const wanted = find.trim().toLowerCase();
   const list = usePages(data?.rows.filter((r) => (!unchecked || !r.checked)
-    && [r.amharic, r.english, r.text ?? ""].some((v) => v.toLowerCase().includes(wanted))), 5);
+    && [r.amharic, r.english, r.text ?? ""].some((v) => v.toLowerCase().includes(wanted))), 10);
 
   if (!data) return error ? <FormError text={error} /> : <Skeleton className="h-64" />;
   const missing = data.rows.filter((r) => !r.text).length;

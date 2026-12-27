@@ -45,7 +45,7 @@ export default function Home() {
       </Pressable>
       <View style={{ flexDirection: row ? 'row' : 'column', flexWrap: row ? 'wrap' : 'nowrap', gap: 12 }}>
         {settings.advisor_enabled && <Tile row={row} icon="message-text-outline" title={t.advisor} sub={t.advisorSub} href="/advisor" />}
-        <Tile row={row} icon="phone-outline" title={t.contact} sub={t.contactSub} href="/contact" />
+        <Tile row={row} icon="file-document-edit-outline" title={t.contact} sub={t.contactSub} href="/contact" />
         <Tile row={row} icon="folder-heart-outline" title={t.myCase} sub={t.myCaseSub} href="/my-case" />
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>

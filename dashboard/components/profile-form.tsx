@@ -40,19 +40,21 @@ export function ProfileForm({ me }: { me: Me }) {
           {(id) => <Input id={id} name="job_title" defaultValue={me.job_title ?? ""} required maxLength={120} />}
         </Field>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">Languages you can work in</legend>
-        <div className="grid grid-cols-2 gap-2 @xl:flex @xl:flex-wrap @xl:gap-x-6">
-          {STAFF_LANGUAGES.map((name) => (
-            <label key={name} className="flex min-h-8 items-center gap-2 text-sm">
-              <input type="checkbox" name="languages" value={name} defaultChecked={spoken.includes(name)} className="size-4 accent-primary" />
-              {name}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="grid gap-4 @xl:flex @xl:items-end @xl:justify-between @xl:gap-8">
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Languages you can work in</legend>
+          <div className="grid grid-cols-2 gap-2 @xl:flex @xl:flex-wrap @xl:gap-x-6">
+            {STAFF_LANGUAGES.map((name) => (
+              <label key={name} className="flex min-h-8 items-center gap-2 text-sm">
+                <input type="checkbox" name="languages" value={name} defaultChecked={spoken.includes(name)} className="size-4 accent-primary" />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Button type="submit" size="lg" className="@xl:min-w-32" disabled={busy}>Save</Button>
+      </div>
       <FormError text={error} />
-      <Button type="submit" size="lg" className="@xl:w-fit" disabled={busy}>Save</Button>
     </form>
   );
 }

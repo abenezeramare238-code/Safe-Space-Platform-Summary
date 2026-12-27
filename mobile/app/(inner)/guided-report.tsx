@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { CallButtons, OfflineCard, useEmergency } from '@/components/help';
-import { ReportForm } from '@/components/report-form';
+import { ReportForm, type ReportStage } from '@/components/report-form';
 import { Body, Button, Card, Field, Note, Screen, Title, Working } from '@/components/ui';
 import { api, ApiError, type Draft } from '@/lib/api';
 import { useApp } from '@/lib/app-state';
@@ -16,6 +16,7 @@ export default function GuidedReport() {
   const { color } = useTheme();
   const emergency = useEmergency();
   const [step, setStep] = useState<'explain' | 'summary' | 'details'>('explain');
+  const [stage, setStage] = useState<ReportStage>('before');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [summary, setSummary] = useState('');
   const [failed, setFailed] = useState<'offline' | 'other' | null>(null);
@@ -42,7 +43,7 @@ export default function GuidedReport() {
 
   return (
     <Screen title={t.reportTitle} cover={emergency.cover} nav={false}
-      onBack={step === 'details' ? () => setStep('summary') : step === 'summary' ? () => setStep('explain') : undefined}>
+      onBack={step === 'details' ? () => (stage === 'sent' ? leave() : stage === 'form' ? setStage('before') : setStep('summary')) : step === 'summary' ? () => setStep('explain') : undefined}>
       {!draft && !failed && <Working label={t.makingDraft} />}
       {failed === 'offline' && <OfflineCard onSms={emergency.smsOnly} onRetry={retry} />}
       {failed === 'other' && (
@@ -58,7 +59,6 @@ export default function GuidedReport() {
           <Card>
             <Title>{t.understandTitle}</Title>
             <Body>{draft.explanation}</Body>
-            
             <Note>{t.notJudgment}</Note>
           </Card>
           <Body style={{ fontWeight: '700' }}>{t.askReport}</Body>
@@ -72,10 +72,9 @@ export default function GuidedReport() {
           <Body>{t.summaryBody}</Body>
           <Field label={t.whatHappened} multiline maxLength={8000} value={summary} onChangeText={setSummary} style={{ minHeight: 240 }} />
           <Button icon="check" label={t.approve} disabled={!summary.trim()} onPress={() => setStep('details')} />
-          <Button kind="soft" label={t.cancel} onPress={leave} />
         </>
       )}
-      {draft && step === 'details' && <ReportForm details={summary} language={draft.reply_language} onCancel={leave} onSms={emergency.smsOnly} />}
+      {draft && step === 'details' && <ReportForm key={summary} stage={stage} onStage={setStage} details={summary} language={draft.reply_language} onDone={leave} onSms={emergency.smsOnly} />}
     </Screen>
   );
 }

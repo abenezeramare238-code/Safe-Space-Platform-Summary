@@ -1,5 +1,5 @@
 """Survivor endpoints. No sign-in. Report text is returned only for the secret key of the phone that sent it;
-a case code and PIN show the status and nothing more."""
+a case code and PIN show the status, and can open a text only while no phone holds a key for it."""
 
 from datetime import timedelta
 from hmac import compare_digest
@@ -12,7 +12,7 @@ from ..deps import Db, limiter
 from ..models import Contact, Faq, Organization, Report, UiText
 from ..realtime import hub
 from ..schemas import (
-    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, OwnReport, OwnReportEdit, OwnReportIn,
+    CaseCodeOut, EmergencyIn, Language, LookupIn, LookupOut, OwnReport, OwnReportEdit, OwnReportIn, OwnReportLink,
     PublicContact, PublicFaq, PublicSettings, ReportIn,
 )
 from ..security import decrypt, dummy_hash, encrypt, hash_owner_key, hash_pin, utcnow, verify_pin
@@ -108,15 +108,13 @@ async def emergency(request: Request, body: EmergencyIn, db: Db) -> CaseCodeOut:
     return CaseCodeOut(case_code=report.case_code)
 
 
-@router.post("/lookup")
-@limiter.limit("10/minute")
-async def lookup(request: Request, body: LookupIn, db: Db) -> LookupOut:
-    # A wrong code, a wrong PIN and a locked case all look the same from outside.
+async def _by_pin(db, case_code: str, pin: str) -> Report:
+    """The case for this code and PIN. A wrong code, a wrong PIN and a locked case all look the same."""
     not_found = HTTPException(404, "case_not_found")
-    report = await _by_code(db, body.case_code)
+    report = await _by_code(db, case_code)
     now = utcnow()
     locked = bool(report and report.lookup_locked_until and report.lookup_locked_until > now)
-    ok = verify_pin(body.pin, report.pin_hash if report and report.pin_hash else dummy_hash())
+    ok = verify_pin(pin, report.pin_hash if report and report.pin_hash else dummy_hash())
     if report is None or report.pin_hash is None or locked:
         raise not_found
     # Bookkeeping must not look like case activity, so updated_at is kept as it was.
@@ -130,6 +128,13 @@ async def lookup(request: Request, body: LookupIn, db: Db) -> LookupOut:
     if report.failed_lookups:
         report.failed_lookups = 0
         await _keep_updated_at(db, report)
+    return report
+
+
+@router.post("/lookup")
+@limiter.limit("10/minute")
+async def lookup(request: Request, body: LookupIn, db: Db) -> LookupOut:
+    report = await _by_pin(db, body.case_code, body.pin)
     return LookupOut(case_code=report.case_code, status=report.status,
                      created_at=report.created_at, updated_at=report.updated_at)
 
@@ -155,7 +160,8 @@ def _own_out(report: Report) -> OwnReport:
         case_code=report.case_code, status=report.status, created_at=report.created_at,
         updated_at=report.updated_at, details=decrypt(report.details_enc), name=decrypt(report.name_enc),
         address=decrypt(report.address_enc), phone=decrypt(report.phone_enc),
-        contact_note=decrypt(report.contact_note_enc), can_edit=report.status == "New")
+        contact_note=decrypt(report.contact_note_enc),
+        can_edit=report.details_enc is not None and report.status not in cases.FINISHED)
 
 
 @router.post("/mine")
@@ -164,15 +170,32 @@ async def open_own(request: Request, body: OwnReportIn, db: Db) -> OwnReport:
     return _own_out(await _own_report(db, body))
 
 
+@router.post("/mine/link")
+@limiter.limit("10/minute")
+async def link_own(request: Request, body: OwnReportLink, db: Db) -> OwnReport:
+    """Gives a report that has no key yet the key of her phone: one sent by an older version of the app.
+    Once a report has a key, a code and PIN can never open its text."""
+    report = await _by_pin(db, body.case_code, body.pin)
+    if report.owner_key_hash is not None:
+        raise HTTPException(409, "has_key")
+    report.owner_key_hash = hash_owner_key(body.owner_key)
+    await _keep_updated_at(db, report)
+    return _own_out(report)
+
+
 @router.post("/mine/edit")
 @limiter.limit("20/minute")
 async def edit_own(request: Request, body: OwnReportEdit, db: Db) -> OwnReport:
     report = await _own_report(db, body)
-    if report.status != "New":
-        raise HTTPException(409, "already_accepted")
+    if report.details_enc is None or report.status in cases.FINISHED:
+        raise HTTPException(409, "edit_closed")
     if await cases.edit_own_report(db, report, body.model_dump(include=set(cases.EDITABLE))):
         await db.refresh(report)
         await hub.to_all({"type": "refresh"})
+        # The caseworker may have read the earlier words already.
+        if report.assigned_to:
+            await hub.to_user(report.assigned_to, {
+                "type": "case_edited", "case_id": str(report.id), "case_code": report.case_code})
     return _own_out(report)
 
 

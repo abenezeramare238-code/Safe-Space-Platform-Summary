@@ -2,17 +2,21 @@
 
 import {
   BriefcaseIcon, CalendarDotsIcon, ChartBarIcon, ChartPieSliceIcon, CheckCircleIcon, ClockIcon, FileTextIcon,
-  TrendUpIcon, UsersIcon, WarningIcon,
+  DownloadSimpleIcon, TrendUpIcon, UsersIcon, WarningIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { IconTitle } from "@/components/case-bits";
+import { CaseworkersChart, ReportsChart } from "@/components/charts";
 import { FormError } from "@/components/field";
 import { PageTitle } from "@/components/shell";
 import { StatCard } from "@/components/stat-card";
 import { TopActions, type Notice } from "@/components/top-actions";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { download, errorText } from "@/lib/api";
 import { STATUSES, type Analytics } from "@/lib/types";
 import { useData } from "@/lib/use-data";
 import { cn } from "@/lib/utils";
@@ -60,6 +64,12 @@ export default function Overview() {
   const [last, setLast] = useState<Analytics>();
   if (fresh && fresh !== last) setLast(fresh);
   const data = fresh ?? last;
+  const [saving, setSaving] = useState(false);
+  async function savePdf() {
+    setSaving(true);
+    try { await download(`/admin/analytics/report.pdf?days=${days}`, `overview-${new Date().toISOString().slice(0, 10)}.pdf`); } catch (e) { toast.error(errorText(e)); }
+    setSaving(false);
+  }
   const notices: Notice[] = data ? [
     ...(data.emergencies_unacknowledged ? [{ text: `Emergency alerts nobody has answered: ${data.emergencies_unacknowledged}`, href: "/admin/partners", emergency: true }] : []),
     ...(data.unassigned ? [{ text: `Cases with no caseworker: ${data.unassigned}`, href: "/admin/partners" }] : []),
@@ -68,6 +78,7 @@ export default function Overview() {
   return (
     <>
       <PageTitle icon={ChartBarIcon} title="Overview" description="Counts only. Administrators cannot open reports, names, phone numbers, places or case codes.">
+        <Button variant="outline" className="rounded-full" disabled={saving || !data} onClick={savePdf}><DownloadSimpleIcon /> {saving ? "Preparing" : "Download PDF"}</Button>
         <TopActions notices={notices} />
       </PageTitle>
       <FormError text={error} />
@@ -75,17 +86,27 @@ export default function Overview() {
       {data && (
         <div className="grid gap-5">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={FileTextIcon} tint="green" value={data.total} label="All cases" />
-            <StatCard icon={CalendarDotsIcon} tint="blue" value={data.created_last_7_days} label="Received in the last 7 days" />
-            <StatCard icon={CalendarDotsIcon} tint="purple" value={data.created_last_30_days} label="Received in the last 30 days" />
-            <StatCard icon={UsersIcon} tint="orange" value={data.active_caseworkers} label="Active caseworkers" />
-            <StatCard icon={WarningIcon} tint="red" value={data.emergencies_total} label="Emergency alerts" />
-            <StatCard icon={data.emergencies_unacknowledged ? WarningIcon : CheckCircleIcon} tint={data.emergencies_unacknowledged ? "red" : "green"}
-              value={data.emergencies_unacknowledged} label="Alerts nobody has answered" attention={data.emergencies_unacknowledged > 0} />
-            <StatCard icon={BriefcaseIcon} tint="purple" value={data.unassigned} label="Cases with no caseworker" attention={data.unassigned > 0} />
-            <StatCard icon={ClockIcon} tint="blue" value={data.waiting_too_long} label="New cases waiting too long" attention={data.waiting_too_long > 0} />
+            <StatCard icon={FileTextIcon} value={data.total} label="All cases" />
+            <StatCard icon={CalendarDotsIcon} value={data.created_last_7_days} label="Received in the last 7 days" />
+            <StatCard icon={CalendarDotsIcon} value={data.created_last_30_days} label="Received in the last 30 days" />
+            <StatCard icon={UsersIcon} value={data.active_caseworkers} label="Active caseworkers" />
+            <StatCard icon={WarningIcon} value={data.emergencies_total} label="Emergency alerts" />
+            <StatCard icon={data.emergencies_unacknowledged ? WarningIcon : CheckCircleIcon}
+              value={data.emergencies_unacknowledged} label="Alerts nobody has answered" attention={data.emergencies_unacknowledged > 0} emergency />
+            <StatCard icon={BriefcaseIcon} value={data.unassigned} label="Cases with no caseworker" attention={data.unassigned > 0} />
+            <StatCard icon={ClockIcon} value={data.waiting_too_long} label="New cases waiting too long" attention={data.waiting_too_long > 0} />
           </div>
           <Measures data={data} days={days} setDays={setDays} />
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader><IconTitle icon={ChartBarIcon}>Reports received, last {data.timeline.length === 13 ? 90 : data.timeline.length} days</IconTitle></CardHeader>
+              <CardContent><ReportsChart data={data.timeline} weekly={data.timeline.length === 13} /></CardContent>
+            </Card>
+            <Card>
+              <CardHeader><IconTitle icon={UsersIcon}>Cases per caseworker</IconTitle></CardHeader>
+              <CardContent><CaseworkersChart data={data.caseworkers} /></CardContent>
+            </Card>
+          </div>
           <Card>
             <CardHeader><IconTitle icon={ChartPieSliceIcon}>Cases by status</IconTitle></CardHeader>
             <CardContent>

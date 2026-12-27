@@ -5,12 +5,16 @@ import {
   HandWavingIcon, MapPinIcon, ShareFatIcon, ShieldWarningIcon, UserIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmergencyBadge, IconTitle, StatusBadge, WaitingBadge } from "@/components/case-bits";
 import { Field, FormError } from "@/components/field";
 import { LocationMap } from "@/components/location-map";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
@@ -43,13 +47,20 @@ function StatusForm({ item, onDone }: { item: CaseDetail; onDone: () => void }) 
   const [status, setStatus] = useState<Status>(item.status);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const router = useRouter();
   async function save() {
     setBusy(true);
     try {
       await api(`/partner/cases/${item.id}/status`, "POST", { status, note: note.trim() || null });
       setNote("");
-      toast.success(`Status is now ${status}`);
       onDone();
+      if (status === "Closed") {
+        toast.success(`${item.case_code} is closed and is now in History`, { action: { label: "Open History", onClick: () => router.push("/history") } });
+        router.push("/cases");
+        return;
+      }
+      toast.success(`Status is now ${status}`);
     } catch (e) { toast.error(errorText(e)); }
     setBusy(false);
   }
@@ -65,7 +76,21 @@ function StatusForm({ item, onDone }: { item: CaseDetail; onDone: () => void }) 
       <Field label="Note (optional)" hint="Only your organization sees it.">
         {(id) => <Textarea id={id} value={note} placeholder="Add a note..." maxLength={1000} onChange={(e) => setNote(e.target.value)} />}
       </Field>
-      <Button size="lg" className="rounded-full" onClick={save} disabled={busy || status === item.status}><FloppyDiskIcon /> Save status</Button>
+      <Button size="lg" className="rounded-full" onClick={() => (status === "Closed" ? setAsking(true) : void save())} disabled={busy || status === item.status}><FloppyDiskIcon /> Save status</Button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close case {item.case_code}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It leaves the Cases page and moves to History. She sees that her case is closed, and she can no longer change her report. You can reopen it from History.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void save()}>Yes, close it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -130,7 +155,7 @@ export default function CasePage() {
   const { data: item, error } = useData<CaseDetail>(`/partner/cases/${id}`, version);
 
   const back = (
-    <Button asChild variant="ghost" size="sm" className="mb-1 -ml-3"><Link href="/cases"><ArrowLeftIcon /> Cases</Link></Button>
+    <Button asChild variant="ghost" size="sm" className="mb-1 -ml-3"><Link href={item?.status === "Closed" ? "/history" : "/cases"}><ArrowLeftIcon /> {item?.status === "Closed" ? "History" : "Cases"}</Link></Button>
   );
   if (!item) return <>{back}{error ? <FormError text={error} /> : <Skeleton className="h-64" />}</>;
 
